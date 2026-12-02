@@ -18,6 +18,7 @@ import {
   Pagination,
   date,
 } from '../components';
+import { useI18n } from '../i18n';
 import type {
   AlertSummary,
   Analysis,
@@ -26,6 +27,7 @@ import type {
 } from '../types';
 import { useResource } from '../useResource';
 export function Emails() {
+  const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const offset = Math.max(0, Number(params.get('offset')) || 0);
   const resource = useResource<EmailSummary[]>(
@@ -34,35 +36,35 @@ export function Emails() {
   return (
     <>
       <PageHeader
-        title="Correos"
-        description="Mensajes normalizados recibidos por BEC Guard."
+        title={t('emails.title')}
+        description={t('emails.description')}
       />
       {resource.loading ? (
         <LoadingState />
       ) : resource.error ? (
         <ErrorState error={resource.error} retry={resource.reload} />
       ) : !resource.data?.length ? (
-        <EmptyState>Aún no hay correos recibidos.</EmptyState>
+        <EmptyState>{t('emails.empty')}</EmptyState>
       ) : (
         <>
           <div className="table-toolbar">
             <span className="table-count-chip">
-              <strong>{resource.data.length}</strong> mensajes registrados
+              {t('emails.registered', { count: resource.data.length })}
             </span>
           </div>
           <div
             className="table-wrap"
             tabIndex={0}
             role="region"
-            aria-label="Tabla de correos"
+            aria-label={t('emails.tableAria')}
           >
             <table>
               <thead>
                 <tr>
-                  <th>Recibido</th>
-                  <th>Remitente</th>
-                  <th>Asunto</th>
-                  <th>Reply-To</th>
+                  <th>{t('emails.received')}</th>
+                  <th>{t('emails.sender')}</th>
+                  <th>{t('emails.subject')}</th>
+                  <th>{t('common.replyTo')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -75,14 +77,16 @@ export function Emails() {
                     </td>
                     <td className="subject-cell">
                       <Link to={`/emails/${e.id}`}>
-                        {e.subject || '(Sin asunto)'}
+                        {e.subject || t('common.noSubject')}
                       </Link>
                       <small className="mono message-id-tag">
                         {e.message_id}
                       </small>
                     </td>
                     <td>
-                      <span className="mono">{e.reply_to || '—'}</span>
+                      <span className="mono">
+                        {e.reply_to || t('common.dash')}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -100,16 +104,17 @@ export function Emails() {
   );
 }
 export function EmailDetail() {
+  const { t } = useI18n();
   const { emailId } = useParams();
   const resource = useResource<EmailData>(`/emails/${emailId}`);
   return (
     <>
       <Link className="back-link" to="/emails">
-        Volver a correos
+        {t('emails.back')}
       </Link>
       <PageHeader
-        title="Detalle del correo"
-        description="Contenido original y resultado del análisis BEC."
+        title={t('emails.detailTitle')}
+        description={t('emails.detailDescription')}
       />
       {resource.loading ? (
         <LoadingState />
@@ -127,6 +132,7 @@ export function EmailDetail() {
   );
 }
 function ManualAnalysis({ id }: { id: string }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [state, setState] = useState<{
     analysis: Analysis | null;
@@ -166,8 +172,8 @@ function ManualAnalysis({ id }: { id: string }) {
       setState({ analysis, loading: false, error: '' });
       setNotice(
         analysis.status === 'FALLBACK'
-          ? 'Análisis limitado a reglas: la IA no estuvo disponible.'
-          : 'Análisis completado.',
+          ? t('emails.fallbackNotice')
+          : t('emails.completedNotice'),
       );
     } catch (e) {
       if (
@@ -214,17 +220,17 @@ function ManualAnalysis({ id }: { id: string }) {
                 <ErrorExplanation code={analysis.error_code} />
               ) : (
                 <>
-                  <h2>Sin análisis</h2>
-                  <p>Este correo todavía no tiene una evaluación BEC.</p>
+                  <h2>{t('emails.noAnalysis')}</h2>
+                  <p>{t('emails.noAnalysisText')}</p>
                 </>
               )}
               {(user?.role === 'ADMIN' || user?.role === 'ANALYST') && (
                 <button disabled={busy} onClick={() => void analyze()}>
                   {busy
-                    ? 'Analizando…'
+                    ? t('emails.analyzing')
                     : analysis
-                      ? 'Reintentar análisis'
-                      : 'Analizar correo'}
+                      ? t('emails.retryAnalysis')
+                      : t('emails.analyze')}
                 </button>
               )}
             </section>
@@ -235,6 +241,7 @@ function ManualAnalysis({ id }: { id: string }) {
   );
 }
 function AnalysisAlertLink({ analysis }: { analysis: Analysis }) {
+  const { t } = useI18n();
   const threshold =
     analysis.score_breakdown?.alert_threshold ?? ALERT_THRESHOLD;
   const belowThreshold = (analysis.risk_score || 0) < threshold;
@@ -251,9 +258,9 @@ function AnalysisAlertLink({ analysis }: { analysis: Analysis }) {
       className="associated-alert-link"
       to={`/alerts/${resource.data[0].id}`}
     >
-      Abrir alerta asociada
+      {t('emails.associatedAlert')}
     </Link>
   ) : (
-    <p className="muted">No hay alerta asociada a este análisis.</p>
+    <p className="muted">{t('emails.noAssociatedAlert')}</p>
   );
 }

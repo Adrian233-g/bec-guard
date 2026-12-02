@@ -1,84 +1,20 @@
 import { Link } from 'react-router-dom';
 import { Badge, EmptyState, date, label } from './components';
+import { useI18n } from './i18n';
+import { analysisErrorFor, getActiveLocale, signalLabel } from './i18n/core';
+import type { TranslationKey } from './i18n/core';
 import { IconExternalLink } from './icons';
 import type { Analysis, EmailDetail, Signal } from './types';
 
 export const ALERT_THRESHOLD = 50;
 
-const signalTitles: Record<string, string> = {
-  EXECUTIVE_IDENTITY_MISMATCH: 'Dirección de ejecutivo no reconocida',
-  EXECUTIVE_DOMAIN_LOOKALIKE: 'Dominio similar al de un ejecutivo',
-  VENDOR_IDENTITY_MISMATCH: 'Identidad de proveedor no coincidente',
-  VENDOR_DOMAIN_LOOKALIKE: 'Dominio similar al de un proveedor',
-  REPLY_TO_MISMATCH: 'Dirección de respuesta diferente',
-  RETURN_PATH_MISMATCH: 'Dominio de envío diferente',
-  SPF_FAIL: 'Authentication-Results declara SPF fail',
-  DKIM_FAIL: 'Authentication-Results declara DKIM fail',
-  DMARC_FAIL: 'Authentication-Results declara DMARC fail',
-  PAYMENT_REQUEST: 'Solicitud de pago o transferencia',
-  BANK_ACCOUNT_CHANGE: 'Cambio de cuenta o beneficiario',
-  SENSITIVE_DATA_REQUEST: 'Solicitud de información sensible',
-  URGENCY: 'Presión para actuar con urgencia',
-  AUTHORITY_PRESSURE: 'Solicitud en nombre de una autoridad',
-  SECRECY_REQUEST: 'Solicitud de evitar la verificación',
-  REQUEST_OUTSIDE_ROLE: 'Solicitud fuera del rol registrado',
-  IMPERSONATION_REQUEST: 'Suplantación con solicitud de acción',
-  IMPERSONATION_SENSITIVE_REQUEST: 'Suplantación con solicitud sensible',
-};
-
-const sourceTitles: Record<Signal['source'], string> = {
-  RULE: 'Regla determinista',
-  CONTEXT: 'Contexto organizacional',
-  SEMANTIC: 'Análisis semántico',
-};
-
-const floorTitles: Record<string, string> = {
-  DETERMINISTIC_SCORE_GE_70: 'score determinista igual o superior a 70',
-  IMPERSONATION_REQUEST: 'solicitud asociada a una suplantación',
-  IMPERSONATION_SENSITIVE_REQUEST:
-    'suplantación combinada con una solicitud sensible',
-};
-
-const errorExplanations: Record<string, { title: string; detail: string }> = {
-  LLM_NOT_CONFIGURED: {
-    title: 'Proveedor de IA sin configurar',
-    detail:
-      'Un administrador debe configurar el proveedor y la clave del modelo. No se asignó riesgo ni se creó una alerta.',
-  },
-  LLM_TIMEOUT: {
-    title: 'El proveedor no respondió a tiempo',
-    detail:
-      'El análisis quedó incompleto y no se creó una alerta. Puedes reintentarlo manualmente.',
-  },
-  LLM_RATE_LIMITED: {
-    title: 'Límite de uso del proveedor',
-    detail:
-      'El proveedor rechazó la solicitud por cuota o límite de peticiones. No se creó una alerta. Espera un momento y reintenta manualmente; no hay reintentos automáticos.',
-  },
-  LLM_PROVIDER_ERROR: {
-    title: 'Fallo del proveedor de IA',
-    detail:
-      'El proveedor devolvió un error inesperado. El análisis quedó incompleto y no se creó una alerta. Reintenta manualmente más tarde.',
-  },
-  LLM_INVALID_OUTPUT: {
-    title: 'Respuesta del proveedor no válida',
-    detail:
-      'La respuesta no cumplió el formato esperado y no se usó para asignar riesgo ni crear alertas. Puedes reintentarlo manualmente.',
-  },
-};
-
 export function analysisError(code: string | null) {
-  return (
-    errorExplanations[code ?? ''] ?? {
-      title: 'Análisis incompleto',
-      detail:
-        'El análisis no terminó. No hay un nivel de riesgo disponible ni se creó una alerta.',
-    }
-  );
+  return analysisErrorFor(getActiveLocale(), code);
 }
 
 export function ErrorExplanation({ code }: { code: string | null }) {
-  const { title, detail } = analysisError(code);
+  useI18n();
+  const { title, detail } = analysisErrorFor(getActiveLocale(), code);
   return (
     <>
       <h2>{title}</h2>
@@ -89,31 +25,38 @@ export function ErrorExplanation({ code }: { code: string | null }) {
 }
 
 export function AlertThresholdNote({ analysis }: { analysis: Analysis }) {
+  const { t } = useI18n();
   const score = analysis.risk_score ?? 0;
   const threshold =
     analysis.score_breakdown?.alert_threshold ?? ALERT_THRESHOLD;
   if (score >= threshold) return null;
   return (
     <p className="threshold-note">
-      Riesgo {label(analysis.risk_level).toLowerCase()} ({score}/100): no
-      alcanza el umbral de {threshold} y no genera alerta automática.
-      {analysis.risk_level === 'MEDIUM' &&
-        ' Revisa las señales del correo antes de descartarlo.'}
+      {t('analysis.threshold', {
+        risk: label(analysis.risk_level).toLowerCase(),
+        score,
+        threshold,
+      })}
+      {analysis.risk_level === 'MEDIUM' && t('analysis.thresholdMedium')}
     </p>
   );
 }
 
 function SignalTable({ signals }: { signals: Signal[] }) {
+  const { t } = useI18n();
+  const locale = getActiveLocale();
   return (
     <div className="evidence-table-wrapper">
       <table className="evidence-table">
-        <caption className="sr-only">Señales observables del análisis</caption>
+        <caption className="sr-only">
+          {t('analysis.signalTableCaption')}
+        </caption>
         <thead>
           <tr>
-            <th scope="col">Código</th>
-            <th scope="col">Origen</th>
-            <th scope="col">Evidencia observable</th>
-            <th scope="col">Contribución</th>
+            <th scope="col">{t('analysis.code')}</th>
+            <th scope="col">{t('analysis.source')}</th>
+            <th scope="col">{t('analysis.evidence')}</th>
+            <th scope="col">{t('analysis.contribution')}</th>
           </tr>
         </thead>
         <tbody>
@@ -124,24 +67,30 @@ function SignalTable({ signals }: { signals: Signal[] }) {
                 <td>
                   <code>{signal.code}</code>
                 </td>
-                <td>{sourceTitles[signal.source]}</td>
+                <td>
+                  {t(`analysis.source.${signal.source}` as TranslationKey)}
+                </td>
                 <td>
                   <strong>
-                    {signalTitles[signal.code] ??
+                    {signalLabel(locale, signal.code) ??
                       (semantic
-                        ? 'Señal identificada por el análisis semántico'
-                        : 'Señal detectada')}
+                        ? t('analysis.semanticSignal')
+                        : t('analysis.signalDetected'))}
                   </strong>
                   <p>{signal.description}</p>
                 </td>
                 <td>
                   {semantic ? (
-                    <span className="no-contribution">No suma al score</span>
+                    <span className="no-contribution">
+                      {t('analysis.noScoreContribution')}
+                    </span>
                   ) : signal.contribution == null ? (
-                    <span className="no-contribution">No registrada</span>
+                    <span className="no-contribution">
+                      {t('analysis.notRecorded')}
+                    </span>
                   ) : (
                     <span className="signal-contribution">
-                      +{signal.contribution} puntos por reglas
+                      {t('analysis.points', { points: signal.contribution })}
                     </span>
                   )}
                 </td>
@@ -155,110 +104,114 @@ function SignalTable({ signals }: { signals: Signal[] }) {
 }
 
 function ScorePath({ analysis }: { analysis: Analysis }) {
+  const { t } = useI18n();
   const breakdown = analysis.score_breakdown;
   if (!breakdown) {
     return (
       <details>
-        <summary>Detalle del cálculo</summary>
+        <summary>{t('analysis.scorePath')}</summary>
         <dl className="facts">
           <div>
-            <dt>Determinista</dt>
+            <dt>{t('analysis.deterministic')}</dt>
             <dd>{analysis.deterministic_score}/100</dd>
           </div>
           <div>
-            <dt>Semántico</dt>
+            <dt>{t('analysis.semantic')}</dt>
             <dd>
               {analysis.semantic_score == null
-                ? 'No disponible'
+                ? t('analysis.notAvailable')
                 : `${analysis.semantic_score}/100`}
             </dd>
           </div>
           <div>
-            <dt>Política</dt>
+            <dt>{t('analysis.policy')}</dt>
             <dd>{analysis.policy_version}</dd>
           </div>
         </dl>
-        <p className="muted">
-          El desglose detallado no está disponible para este análisis histórico.
-          El puntaje no es una probabilidad de fraude.
-        </p>
+        <p className="muted">{t('analysis.historical')}</p>
       </details>
     );
   }
   const floorReason = breakdown.floor_reasons
-    .map((reason) => floorTitles[reason] ?? reason)
+    .map((reason) => {
+      const key = `analysis.floor.${reason}`;
+      const translated = t(key as TranslationKey);
+      return translated === key ? reason : translated;
+    })
     .join('; ');
   return (
     <details open>
-      <summary>Recorrido del puntaje</summary>
-      <p className="score-path-note">
-        Las contribuciones deterministas pueden sumar más de 100; el score
-        determinista se limita a 100 antes de la combinación.
-      </p>
+      <summary>{t('analysis.scorePathSummary')}</summary>
+      <p className="score-path-note">{t('analysis.scorePathNote')}</p>
       <div className="score-table-wrapper">
         <table className="score-table">
-          <caption className="sr-only">Reconstrucción del puntaje</caption>
+          <caption className="sr-only">
+            {t('analysis.scoreTableCaption')}
+          </caption>
           <tbody>
             <tr>
-              <th scope="row">Suma bruta determinista</th>
+              <th scope="row">{t('analysis.rawTotal')}</th>
               <td>{breakdown.raw_deterministic_total}</td>
-              <td>Contribuciones de reglas y contexto</td>
+              <td>{t('analysis.ruleContext')}</td>
             </tr>
             <tr>
-              <th scope="row">Score determinista aplicado</th>
+              <th scope="row">{t('analysis.appliedDeterministic')}</th>
               <td>{breakdown.deterministic_score}/100</td>
-              <td>Limitado por el máximo de 100</td>
+              <td>{t('analysis.capped')}</td>
             </tr>
             <tr>
-              <th scope="row">Score semántico</th>
+              <th scope="row">{t('analysis.semanticScore')}</th>
               <td>
                 {breakdown.semantic_score == null
-                  ? 'No disponible'
+                  ? t('analysis.notAvailable')
                   : `${breakdown.semantic_score}/100`}
               </td>
               <td>
                 {breakdown.mode === 'FALLBACK'
-                  ? 'Proveedor no disponible'
-                  : 'Evaluación estructurada del proveedor'}
+                  ? t('analysis.providerUnavailable')
+                  : t('analysis.structured')}
               </td>
             </tr>
             <tr>
-              <th scope="row">Combinación híbrida</th>
+              <th scope="row">{t('analysis.hybrid')}</th>
               <td>
                 {breakdown.weighted_score == null
-                  ? 'No aplica'
+                  ? t('analysis.notApplicable')
                   : `${breakdown.weighted_score}/100`}
               </td>
-              <td>Promedio con redondeo entero hacia arriba</td>
+              <td>{t('analysis.rounded')}</td>
             </tr>
             <tr>
-              <th scope="row">Piso de política</th>
+              <th scope="row">{t('analysis.policyFloor')}</th>
               <td>{breakdown.floor_score}/100</td>
-              <td>{floorReason || 'No aplicado'}</td>
+              <td>{floorReason || t('analysis.notApplied')}</td>
             </tr>
             <tr className="score-table-final">
-              <th scope="row">Resultado final</th>
+              <th scope="row">{t('analysis.final')}</th>
               <td>{breakdown.final_score}/100</td>
               <td>
-                Umbral de alerta: {breakdown.alert_threshold} ·{' '}
-                {breakdown.alert_triggered
-                  ? 'alerta creada'
-                  : 'sin alerta automática'}
+                {t('analysis.alertThreshold', {
+                  threshold: breakdown.alert_threshold,
+                  status: breakdown.alert_triggered
+                    ? t('analysis.alertCreated')
+                    : t('analysis.noAutoAlert'),
+                })}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
       <p className="muted">
-        La política aplicada es <code>{analysis.policy_version}</code>. El score
-        representa una evaluación ordinal, no una probabilidad ni una
-        confirmación humana de fraude.
+        {t('analysis.policyNotePrefix')}
+        <code>{analysis.policy_version}</code>
+        {t('analysis.policyNoteSuffix')}
       </p>
     </details>
   );
 }
 
 export function AnalysisView({ analysis }: { analysis: Analysis }) {
+  const { t } = useI18n();
   if (analysis.status === 'ERROR')
     return (
       <section className="panel analysis-error">
@@ -278,11 +231,8 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
     <>
       {analysis.status === 'FALLBACK' && (
         <section className="panel analysis-error" role="status">
-          <h2>Análisis limitado a reglas</h2>
-          <p>
-            La IA no estuvo disponible. Un puntaje bajo no descarta fraude;
-            revisa las señales antes de actuar.
-          </p>
+          <h2>{t('analysis.fallbackTitle')}</h2>
+          <p>{t('analysis.fallbackText')}</p>
           {analysis.error_code && (
             <p className="error-code">{analysis.error_code}</p>
           )}
@@ -292,36 +242,32 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
         <div className="section-heading">
           <h2>
             {analysis.status === 'COMPLETED'
-              ? 'Explicación textual del análisis semántico'
-              : 'Resultado determinista'}
+              ? t('analysis.textualTitle')
+              : t('analysis.deterministicResult')}
           </h2>
           <small>{date(analysis.analyzed_at)}</small>
         </div>
         <p className="evidence-disclaimer">
           {analysis.status === 'COMPLETED'
-            ? 'El siguiente texto fue generado por el proveedor semántico. Es una explicación textual, no el razonamiento interno verificable del modelo ni una prueba concluyente.'
-            : 'La IA no estuvo disponible. Esta información procede de reglas y contexto; no se generó una explicación semántica.'}
+            ? t('analysis.disclaimerCompleted')
+            : t('analysis.disclaimerFallback')}
         </p>
         <p className="summary">{analysis.summary}</p>
         <div className="recommendation">
-          <h3>Acción recomendada</h3>
+          <h3>{t('analysis.recommended')}</h3>
           <p>{analysis.recommended_action}</p>
         </div>
       </section>
       <section className="panel evidence-panel">
-        <h2>Evidencia observable</h2>
-        <p className="evidence-intro">
-          Las señales se muestran por separado para relacionar el resultado con
-          datos observables y con la política aplicada. Ninguna señal confirma
-          fraude por sí sola.
-        </p>
+        <h2>{t('analysis.evidenceTitle')}</h2>
+        <p className="evidence-intro">{t('analysis.evidenceIntro')}</p>
         {!ruleSignals.length && !contextSignals.length && (
-          <EmptyState>No se registraron señales adicionales.</EmptyState>
+          <EmptyState>{t('analysis.noAdditionalSignals')}</EmptyState>
         )}
         {ruleSignals.length > 0 && (
           <div className="signal-group">
             <div className="signal-group-header">
-              <h3>Señales deterministas</h3>
+              <h3>{t('analysis.ruleSignals')}</h3>
             </div>
             <SignalTable signals={ruleSignals} />
           </div>
@@ -329,7 +275,7 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
         {contextSignals.length > 0 && (
           <div className="signal-group signal-group-context">
             <div className="signal-group-header">
-              <h3>Señales derivadas del contexto</h3>
+              <h3>{t('analysis.contextSignals')}</h3>
             </div>
             <SignalTable signals={contextSignals} />
           </div>
@@ -337,84 +283,87 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
         {analysis.status === 'COMPLETED' && semanticSignals.length > 0 && (
           <div className="signal-group signal-group-semantic">
             <div className="signal-group-header">
-              <h3>Análisis semántico</h3>
+              <h3>{t('analysis.semanticSignals')}</h3>
             </div>
             <p className="semantic-disclaimer">
-              Estas señales están estructuradas por el proveedor y su influencia
-              está incorporada en <code>semantic_score</code>. No se suman de
-              nuevo individualmente al score.
+              {t('analysis.semanticDisclaimer')}
             </p>
             <SignalTable signals={semanticSignals} />
           </div>
         )}
         <ScorePath analysis={analysis} />
         <div className="uncertainty-note">
-          <strong>Cómo interpretar la incertidumbre</strong>
-          <p>
-            Un score bajo, una identidad coincidente o un resultado de
-            autenticación declarado como <code>pass</code> no descartan una
-            cuenta comprometida. Cuando la solicitud sea sensible, verifica por
-            un canal conocido e independiente antes de actuar.
-          </p>
+          <strong>{t('analysis.uncertaintyTitle')}</strong>
+          <p>{t('analysis.uncertaintyText')}</p>
         </div>
       </section>
     </>
   );
 }
 export function EmailContent({ email }: { email: EmailDetail }) {
+  const { t } = useI18n();
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>Correo original</h2>
+        <h2>{t('analysis.originalEmail')}</h2>
         <Link to={`/emails/${email.id}`} className="open-email-link">
-          <span>Abrir correo</span>
+          <span>{t('analysis.openEmail')}</span>
           <IconExternalLink aria-hidden="true" />
         </Link>
       </div>
-      <h3 className="email-subject">{email.subject || '(Sin asunto)'}</h3>
+      <h3 className="email-subject">
+        {email.subject || t('common.noSubject')}
+      </h3>
       <dl className="facts email-headers">
         <div>
-          <dt>From</dt>
+          <dt>{t('common.from')}</dt>
           <dd>
             <span className="sender-name">{email.sender_name}</span>{' '}
             <span className="mono">&lt;{email.sender_email}&gt;</span>
           </dd>
         </div>
         <div>
-          <dt>Reply-To</dt>
-          <dd className="mono">{email.reply_to || '—'}</dd>
+          <dt>{t('common.replyTo')}</dt>
+          <dd className="mono">{email.reply_to || t('common.dash')}</dd>
         </div>
         <div>
-          <dt>Return-Path</dt>
-          <dd className="mono">{email.return_path || '—'}</dd>
+          <dt>{t('common.returnPath')}</dt>
+          <dd className="mono">{email.return_path || t('common.dash')}</dd>
         </div>
         <div>
-          <dt>To</dt>
-          <dd className="mono">{email.to_recipients.join(', ') || '—'}</dd>
+          <dt>{t('common.to')}</dt>
+          <dd className="mono">
+            {email.to_recipients.join(', ') || t('common.dash')}
+          </dd>
         </div>
         <div>
-          <dt>Cc</dt>
-          <dd className="mono">{email.cc_recipients.join(', ') || '—'}</dd>
+          <dt>{t('common.cc')}</dt>
+          <dd className="mono">
+            {email.cc_recipients.join(', ') || t('common.dash')}
+          </dd>
         </div>
         <div>
-          <dt>Fecha</dt>
+          <dt>{t('common.date')}</dt>
           <dd>{date(email.received_at)}</dd>
         </div>
         <div>
-          <dt>Authentication-Results</dt>
+          <dt>{t('common.authenticationResults')}</dt>
           <dd className="mono">
-            {email.authentication_results || 'Sin resultados'}
+            {email.authentication_results || t('common.noAuthResults')}
           </dd>
         </div>
       </dl>
       <details open>
-        <summary>Contenido en texto plano</summary>
-        <pre className="email-body">{email.body_text || '(Sin contenido)'}</pre>
+        <summary>{t('analysis.plainText')}</summary>
+        <pre className="email-body">
+          {email.body_text || t('common.noContent')}
+        </pre>
       </details>
     </section>
   );
 }
 export function AnalysisHeadline({ analysis }: { analysis: Analysis }) {
+  const { t } = useI18n();
   return (
     <div className="risk-headline">
       <div className="risk-score-wrapper">
@@ -427,18 +376,18 @@ export function AnalysisHeadline({ analysis }: { analysis: Analysis }) {
       <div className="threat-summary-meta">
         <p className="threat-bec-title">{label(analysis.bec_type)}</p>
         <div className="score-sub-metrics">
-          <span
-            className="score-sub-pill"
-            title="Puntaje determinista de reglas"
-          >
-            Reglas: <strong>{analysis.deterministic_score ?? 0}</strong>
+          <span className="score-sub-pill" title={t('analysis.riskTitleAttr')}>
+            {t('analysis.rulesShort')}{' '}
+            <strong>{analysis.deterministic_score ?? 0}</strong>
           </span>
           <span
             className="score-sub-pill"
-            title="Puntaje de análisis semántico"
+            title={t('analysis.semanticTitleAttr')}
           >
-            Semántica:{' '}
-            <strong>{analysis.semantic_score ?? 'No disponible'}</strong>
+            {t('analysis.semanticShort')}{' '}
+            <strong>
+              {analysis.semantic_score ?? t('analysis.notAvailable')}
+            </strong>
           </span>
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
   Pagination,
   label,
 } from '../components';
+import { useI18n } from '../i18n';
 import { IconPlus } from '../icons';
 import type { Role, User } from '../types';
 import { useResource } from '../useResource';
@@ -20,15 +21,17 @@ type ManagedUser = User & { is_active: boolean; created_at: string };
 const roles: Role[] = ['EMPLOYEE', 'ANALYST', 'ADMIN'];
 
 export function Users() {
+  const { t } = useI18n();
   const { user } = useAuth();
   return user?.role === 'ADMIN' ? (
     <UserManagement />
   ) : (
-    <ErrorState error="No tienes permisos para gestionar usuarios." />
+    <ErrorState error={t('users.forbidden')} />
   );
 }
 
 function UserManagement() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const offset = Math.max(0, Number(params.get('offset')) || 0);
@@ -44,7 +47,7 @@ function UserManagement() {
     const form = e.currentTarget;
     const data = new FormData(form);
     if (data.get('password') !== data.get('confirm')) {
-      setError('Las contraseñas no coinciden.');
+      setError(t('users.passwordMismatch'));
       return;
     }
     setBusy(true);
@@ -62,14 +65,12 @@ function UserManagement() {
       });
       form.reset();
       setCreating(false);
-      setNotice(
-        'Usuario creado. Comparte la contraseña inicial por un medio privado.',
-      );
+      setNotice(t('users.created'));
       resource.reload();
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 409
-          ? 'Ese correo ya está registrado.'
+          ? t('users.emailConflict')
           : message(e),
       );
     } finally {
@@ -88,7 +89,7 @@ function UserManagement() {
         method: 'PATCH',
         body: JSON.stringify(changes),
       });
-      setNotice('Usuario actualizado.');
+      setNotice(t('users.updated'));
       resource.reload();
     } catch (e) {
       setError(message(e));
@@ -98,10 +99,7 @@ function UserManagement() {
   }
   return (
     <>
-      <PageHeader
-        title="Usuarios"
-        description="Administra las cuentas y sus permisos."
-      >
+      <PageHeader title={t('users.title')} description={t('users.description')}>
         <button
           onClick={() => {
             setCreating(!creating);
@@ -109,11 +107,11 @@ function UserManagement() {
           }}
         >
           {creating ? (
-            'Cancelar'
+            t('common.cancel')
           ) : (
             <>
               <IconPlus aria-hidden="true" />
-              <span>Añadir usuario</span>
+              <span>{t('users.add')}</span>
             </>
           )}
         </button>
@@ -130,7 +128,7 @@ function UserManagement() {
       )}
       {creating && (
         <Dialog
-          title="Añadir usuario"
+          title={t('users.add')}
           busy={busy}
           onClose={() => {
             setCreating(false);
@@ -138,29 +136,29 @@ function UserManagement() {
           }}
         >
           <form onSubmit={(e) => void create(e)}>
-            <label htmlFor="user-name">Nombre</label>
+            <label htmlFor="user-name">{t('users.name')}</label>
             <input
               id="user-name"
               name="name"
               required
               maxLength={200}
-              placeholder="Ej. Ana Morales"
+              placeholder={t('users.namePlaceholder')}
               autoFocus
             />
             <div className="form-grid-2">
               <div>
-                <label htmlFor="user-email">Correo</label>
+                <label htmlFor="user-email">{t('users.email')}</label>
                 <input
                   id="user-email"
                   name="email"
                   type="email"
                   required
                   maxLength={320}
-                  placeholder="ana@empresa.com"
+                  placeholder={t('users.emailPlaceholder')}
                 />
               </div>
               <div>
-                <label htmlFor="user-role">Rol</label>
+                <label htmlFor="user-role">{t('users.role')}</label>
                 <select id="user-role" name="role" defaultValue="EMPLOYEE">
                   {roles.map((r) => (
                     <option key={r} value={r}>
@@ -172,7 +170,9 @@ function UserManagement() {
             </div>
             <div className="form-grid-2">
               <div>
-                <label htmlFor="user-password">Contraseña inicial</label>
+                <label htmlFor="user-password">
+                  {t('users.initialPassword')}
+                </label>
                 <input
                   id="user-password"
                   name="password"
@@ -184,7 +184,9 @@ function UserManagement() {
                 />
               </div>
               <div>
-                <label htmlFor="user-confirm">Confirmar contraseña</label>
+                <label htmlFor="user-confirm">
+                  {t('users.confirmPassword')}
+                </label>
                 <input
                   id="user-confirm"
                   name="confirm"
@@ -200,7 +202,7 @@ function UserManagement() {
               className="muted"
               style={{ margin: '8px 0 16px', fontSize: '0.8rem' }}
             >
-              Mínimo 12 caracteres. El usuario puede cambiarla desde su cuenta.
+              {t('users.passwordHint')}
             </p>
             {error && (
               <p
@@ -221,9 +223,9 @@ function UserManagement() {
                   setError('');
                 }}
               >
-                Cancelar
+                {t('common.cancel')}
               </button>
-              <button disabled={busy}>Crear usuario</button>
+              <button disabled={busy}>{t('users.create')}</button>
             </div>
           </form>
         </Dialog>
@@ -233,28 +235,28 @@ function UserManagement() {
       ) : resource.error ? (
         <ErrorState error={resource.error} retry={resource.reload} />
       ) : !resource.data?.length ? (
-        <EmptyState>No hay usuarios.</EmptyState>
+        <EmptyState>{t('users.empty')}</EmptyState>
       ) : (
         <>
           <div className="table-toolbar">
             <span className="table-count-chip">
-              <strong>{resource.data.length}</strong> usuarios en el sistema
+              <strong>{resource.data.length}</strong> {t('users.inSystem')}
             </span>
           </div>
           <div
             className="table-wrap"
             tabIndex={0}
             role="region"
-            aria-label="Tabla de usuarios"
+            aria-label={t('users.tableAria')}
           >
             <table>
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Correo</th>
-                  <th>Rol</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
+                  <th>{t('users.name')}</th>
+                  <th>{t('users.email')}</th>
+                  <th>{t('users.role')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,7 +276,7 @@ function UserManagement() {
                     <td>
                       <select
                         className="table-select"
-                        aria-label={`Rol de ${row.name}`}
+                        aria-label={t('users.roleAria', { name: row.name })}
                         value={row.role}
                         disabled={busy || row.id === user?.id}
                         onChange={(e) =>
@@ -293,19 +295,27 @@ function UserManagement() {
                         className={`badge ${row.is_active ? 'badge-low' : 'badge-closed'}`}
                       >
                         <span className="badge-dot" aria-hidden="true" />
-                        {row.is_active ? 'Activo' : 'Inactivo'}
+                        {row.is_active
+                          ? t('common.active')
+                          : t('common.inactive')}
                       </span>
                     </td>
                     <td>
                       <button
                         className="secondary table-btn-action"
-                        aria-label={`${row.is_active ? 'Desactivar' : 'Activar'} ${row.name}`}
+                        aria-label={
+                          row.is_active
+                            ? t('users.deactivateAria', { name: row.name })
+                            : t('users.activateAria', { name: row.name })
+                        }
                         disabled={busy || row.id === user?.id}
                         onClick={() =>
                           void update(row, { is_active: !row.is_active })
                         }
                       >
-                        {row.is_active ? 'Desactivar' : 'Activar'}
+                        {row.is_active
+                          ? t('common.deactivate')
+                          : t('common.activate')}
                       </button>
                     </td>
                   </tr>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, tokenKey } from './api';
+import { getActiveLocale, translate } from './i18n/core';
 import type { User } from './types';
 
 interface Session {
@@ -40,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setError(
               e instanceof Error
                 ? e.message
-                : 'No se pudo verificar la sesión.',
+                : translate(getActiveLocale(), 'errors.sessionVerify'),
             );
         })
         .finally(() => {

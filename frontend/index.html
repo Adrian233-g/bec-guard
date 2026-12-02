@@ -7,6 +7,26 @@
       name="description"
       content="BEC Guard — detección y gestión de fraude ejecutivo."
     />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('bec-guard-theme');
+          var theme =
+            stored === 'light' || stored === 'dark'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var locale = localStorage.getItem('bec-guard-locale');
+          if (locale === 'es' || locale === 'en')
+            document.documentElement.lang = locale;
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
     <title>BEC Guard</title>
   </head>
   <body>

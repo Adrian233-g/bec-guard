@@ -10,11 +10,13 @@ import {
   date,
   label,
 } from '../components';
+import { useI18n } from '../i18n';
 import { IconFilter } from '../icons';
 import { becTypes } from '../types';
 import type { AlertSummary } from '../types';
 import { useResource } from '../useResource';
 export function Alerts() {
+  const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const offset = Math.max(0, Number(params.get('offset')) || 0);
@@ -33,11 +35,11 @@ export function Alerts() {
   return (
     <>
       <PageHeader
-        title="Alertas"
+        title={t('alerts.title')}
         description={
           user?.role === 'EMPLOYEE'
-            ? 'Consulta el estado de las alertas de tus correos.'
-            : 'Prioriza la evidencia y registra una decisión por caso.'
+            ? t('alerts.descriptionEmployee')
+            : t('alerts.descriptionStaff')
         }
       />
       <div className="filters">
@@ -45,13 +47,13 @@ export function Alerts() {
           <div
             className="filter-segmented"
             role="tablist"
-            aria-label="Filtro rápido por estado"
+            aria-label={t('alerts.quickFilter')}
           >
             {[
-              { id: '', title: 'Todas' },
-              { id: 'OPEN', title: 'Abiertas' },
-              { id: 'UNDER_REVIEW', title: 'En revisión' },
-              { id: 'CLOSED', title: 'Cerradas' },
+              { id: '', title: t('alerts.all') },
+              { id: 'OPEN', title: t('dashboard.open') },
+              { id: 'UNDER_REVIEW', title: t('dashboard.underReview') },
+              { id: 'CLOSED', title: t('dashboard.closed') },
             ].map((tab) => {
               const active = (params.get('status') || '') === tab.id;
               return (
@@ -70,17 +72,17 @@ export function Alerts() {
           </div>
           <div className="filters-header">
             <IconFilter aria-hidden="true" />
-            <span>Filtros avanzados</span>
+            <span>{t('alerts.advanced')}</span>
           </div>
         </div>
         <div className="filters-controls">
           <label>
-            Estado
+            {t('alerts.status')}
             <select
               value={params.get('status') || ''}
               onChange={(e) => filter('status', e.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">{t('alerts.allStatuses')}</option>
               {['OPEN', 'UNDER_REVIEW', 'CLOSED'].map((v) => (
                 <option key={v} value={v}>
                   {label(v)}
@@ -89,12 +91,12 @@ export function Alerts() {
             </select>
           </label>
           <label>
-            Riesgo
+            {t('alerts.risk')}
             <select
               value={params.get('risk_level') || ''}
               onChange={(e) => filter('risk_level', e.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">{t('alerts.allStatuses')}</option>
               {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((v) => (
                 <option key={v} value={v}>
                   {label(v)}
@@ -103,12 +105,12 @@ export function Alerts() {
             </select>
           </label>
           <label>
-            Tipo BEC
+            {t('alerts.becType')}
             <select
               value={params.get('bec_type') || ''}
               onChange={(e) => filter('bec_type', e.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">{t('alerts.allStatuses')}</option>
               {becTypes.map((v) => (
                 <option key={v} value={v}>
                   {label(v)}
@@ -125,7 +127,7 @@ export function Alerts() {
                   filter('assigned_to', e.target.checked ? user!.id : '')
                 }
               />
-              Asignadas a mí
+              {t('alerts.assignedToMe')}
             </label>
           )}
         </div>
@@ -135,32 +137,37 @@ export function Alerts() {
       ) : resource.error ? (
         <ErrorState error={resource.error} retry={resource.reload} />
       ) : !resource.data?.length ? (
-        <EmptyState>No hay alertas con estos filtros.</EmptyState>
+        <EmptyState>{t('alerts.empty')}</EmptyState>
       ) : (
         <>
           <div className="table-toolbar">
             <span className="table-count-chip">
               <strong>{resource.data.length}</strong>{' '}
-              {resource.data.length === 1 ? 'alerta' : 'alertas'} en cola
+              {resource.data.length === 1
+                ? t('alerts.alert')
+                : t('alerts.alerts')}{' '}
+              {t('alerts.inQueue')}
             </span>
           </div>
           <div
             className="table-wrap"
             tabIndex={0}
             role="region"
-            aria-label="Tabla de alertas"
+            aria-label={t('alerts.tableAria')}
           >
             <table>
               <thead>
                 <tr>
-                  <th>Riesgo</th>
-                  <th>Correo / remitente</th>
-                  {user?.role !== 'EMPLOYEE' && <th>Empleado / buzón</th>}
-                  <th>Tipo BEC</th>
-                  <th>Estado</th>
-                  <th>Responsable</th>
-                  <th>Recibido</th>
-                  <th>Alerta creada</th>
+                  <th>{t('alerts.risk')}</th>
+                  <th>{t('alerts.emailSender')}</th>
+                  {user?.role !== 'EMPLOYEE' && (
+                    <th>{t('alerts.employeeMailbox')}</th>
+                  )}
+                  <th>{t('alerts.becType')}</th>
+                  <th>{t('alerts.status')}</th>
+                  <th>{t('alerts.owner')}</th>
+                  <th>{t('common.received')}</th>
+                  <th>{t('alerts.alertCreated')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,7 +184,7 @@ export function Alerts() {
                     </td>
                     <td className="subject-cell">
                       <Link to={`/alerts/${a.id}`}>
-                        {a.subject || '(Sin asunto)'}
+                        {a.subject || t('common.noSubject')}
                       </Link>
                       <small className="sender-meta">
                         <span>{a.sender_name}</span> &lt;{a.sender_email}&gt;
@@ -185,7 +192,7 @@ export function Alerts() {
                     </td>
                     {user?.role !== 'EMPLOYEE' && (
                       <td>
-                        <div>{a.owner_name || 'Sin propietario'}</div>
+                        <div>{a.owner_name || t('alerts.noOwner')}</div>
                         {a.mailbox_email && (
                           <small className="mono">{a.mailbox_email}</small>
                         )}
@@ -203,7 +210,9 @@ export function Alerts() {
                           {a.assigned_to_name || a.assigned_to}
                         </span>
                       ) : (
-                        <span className="unassigned-tag">Sin asignar</span>
+                        <span className="unassigned-tag">
+                          {t('alerts.unassigned')}
+                        </span>
                       )}
                     </td>
                     <td>{date(a.received_at)}</td>

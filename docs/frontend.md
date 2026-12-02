@@ -22,8 +22,9 @@ muestra falta de permisos y conserva sesión. Una respuesta antigua de /me no pu
 restaurar un token eliminado mientras la petición estaba pendiente.
 
 sessionStorage dura la pestaña y sigue siendo accesible a JavaScript del mismo
-origen: no se afirma inmunidad ante XSS ni revocación de JWT tras logout. No hay
-localStorage, cookies de sesión ficticias ni secretos en DOM/logs del cliente.
+origen: no se afirma inmunidad ante XSS ni revocación de JWT tras logout. La
+preferencia de idioma (es/en) se guarda en localStorage, sin datos de sesión ni
+secretos; no hay cookies de sesión ficticias ni secretos en DOM/logs del cliente.
 
 ## Rutas y navegación
 
@@ -48,6 +49,15 @@ y cada minuto; la autorización del caso sigue en el backend. No hay ruta de usu
 Reportes usa un fetch autenticado
 que envía Bearer desde sessionStorage, obtiene el blob y revoca su object URL;
 401 limpia la sesión y 403 conserva la sesión con feedback.
+
+El selector de idioma está en login y en el header. Las vistas, estados,
+etiquetas, fechas y errores cambian entre español (predeterminado) e inglés.
+El asistente flotante aparece solo tras iniciar sesión. Envía texto o dictado
+opcional a `POST /api/assistant/command` y aplica las preferencias o la navegación
+que devuelva el backend; una orden marcada con `requires_confirmation` necesita
+confirmación explícita. Los errores 429/503 se presentan en el panel. El dictado
+depende de SpeechRecognition del navegador y el audio de speechSynthesis; ambos son
+opcionales. Consulta [contrato y configuración del asistente](assistant.md).
 
 Las tablas de consulta muestran 25 filas por página y habilitan Siguiente cuando
 reciben una página completa; sin consulta de total

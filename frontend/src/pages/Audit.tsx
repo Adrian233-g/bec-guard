@@ -11,54 +11,19 @@ import {
   date,
   label,
 } from '../components';
+import { useI18n } from '../i18n';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_RESOURCES,
+  auditActionLabel,
+  auditResourceLabel,
+  getActiveLocale,
+} from '../i18n/core';
 import type { AuditEvent } from '../types';
 import { useResource } from '../useResource';
 
-const actions: Record<string, string> = {
-  ADMIN_BOOTSTRAPPED: 'Administrador inicial creado',
-  USER_CREATED: 'Usuario creado',
-  USER_UPDATED: 'Usuario actualizado',
-  USER_PASSWORD_CHANGED: 'Contraseña de usuario cambiada',
-  LOGIN_SUCCEEDED: 'Inicio de sesión exitoso',
-  LOGIN_FAILED: 'Inicio de sesión fallido',
-  LOGIN_INACTIVE: 'Inicio de sesión de usuario inactivo',
-  RBAC_DENIED: 'Acceso denegado por permisos',
-  EMAIL_INGESTED: 'Correo recibido',
-  EMAIL_ANALYZED: 'Correo analizado',
-  EMAIL_ANALYSIS_FAILED: 'Análisis de correo fallido',
-  BEC_ALERT_CREATED: 'Alerta creada',
-  BEC_ALERT_CLAIMED: 'Revisión de alerta asignada',
-  BEC_ALERT_RELEASED: 'Revisión de alerta liberada',
-  BEC_ALERT_CONFIRMED: 'Alerta confirmada como BEC',
-  BEC_ALERT_FALSE_POSITIVE: 'Alerta marcada como falso positivo',
-  EXECUTIVE_CREATED: 'Ejecutivo creado',
-  EXECUTIVE_UPDATED: 'Ejecutivo actualizado',
-  EXECUTIVE_DEACTIVATED: 'Ejecutivo desactivado',
-  EXECUTIVE_REACTIVATED: 'Ejecutivo reactivado',
-  VENDOR_CREATED: 'Proveedor creado',
-  VENDOR_UPDATED: 'Proveedor actualizado',
-  VENDOR_DEACTIVATED: 'Proveedor desactivado',
-  VENDOR_REACTIVATED: 'Proveedor reactivado',
-  MAILBOX_CREATED: 'Buzón creado',
-  MAILBOX_UPDATED: 'Buzón actualizado',
-  MAILBOX_DISCONNECTED: 'Buzón desconectado',
-};
-
-const resourceTypes: Record<string, string> = {
-  user: 'Usuario',
-  email: 'Correo',
-  email_analysis: 'Análisis de correo',
-  bec_alert: 'Alerta',
-  executive: 'Ejecutivo',
-  vendor: 'Proveedor',
-  mailbox: 'Buzón',
-};
-
-function auditLabel(value: string, labels: Record<string, string>) {
-  return labels[value] ?? value.replace(/_/g, ' ');
-}
-
 export function Audit() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [params] = useSearchParams();
   return user?.role === 'ADMIN' ? (
@@ -66,10 +31,12 @@ export function Audit() {
       key={JSON.stringify([params.get('action'), params.get('resource_type')])}
     />
   ) : (
-    <ErrorState error="No tienes permisos para consultar la auditoría." />
+    <ErrorState error={t('audit.forbidden')} />
   );
 }
 function AuditList() {
+  const { t } = useI18n();
+  const locale = getActiveLocale();
   const [params, setParams] = useSearchParams();
   const [action, setAction] = useState(params.get('action') || '');
   const [resourceType, setResourceType] = useState(
@@ -90,44 +57,50 @@ function AuditList() {
   return (
     <>
       <PageHeader
-        title="Auditoría"
-        description="Trazabilidad de acciones humanas y automatizadas. Solo lectura."
+        title={t('audit.title')}
+        description={t('audit.description')}
       />
       <form className="filters audit-filters" onSubmit={filter}>
         <label>
-          Acción
+          {t('audit.action')}
           <select value={action} onChange={(e) => setAction(e.target.value)}>
-            <option value="">Todas las acciones</option>
-            {action && !actions[action] && (
-              <option value={action}>{auditLabel(action, actions)}</option>
-            )}
-            {Object.entries(actions).map(([value, text]) => (
+            <option value="">{t('audit.allActions')}</option>
+            {action &&
+              !(AUDIT_ACTIONS as readonly string[]).includes(action) && (
+                <option value={action}>
+                  {auditActionLabel(locale, action)}
+                </option>
+              )}
+            {AUDIT_ACTIONS.map((value) => (
               <option key={value} value={value}>
-                {text}
+                {auditActionLabel(locale, value)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Recurso
+          {t('audit.resource')}
           <select
             value={resourceType}
             onChange={(e) => setResourceType(e.target.value)}
           >
-            <option value="">Todos los recursos</option>
-            {resourceType && !resourceTypes[resourceType] && (
-              <option value={resourceType}>
-                {auditLabel(resourceType, resourceTypes)}
-              </option>
-            )}
-            {Object.entries(resourceTypes).map(([value, text]) => (
+            <option value="">{t('audit.allResources')}</option>
+            {resourceType &&
+              !(AUDIT_RESOURCES as readonly string[]).includes(
+                resourceType,
+              ) && (
+                <option value={resourceType}>
+                  {auditResourceLabel(locale, resourceType)}
+                </option>
+              )}
+            {AUDIT_RESOURCES.map((value) => (
               <option key={value} value={value}>
-                {text}
+                {auditResourceLabel(locale, value)}
               </option>
             ))}
           </select>
         </label>
-        <button type="submit">Aplicar filtros</button>
+        <button type="submit">{t('audit.apply')}</button>
         <button
           type="button"
           className="secondary"
@@ -143,7 +116,7 @@ function AuditList() {
             !params.get('resource_type')
           }
         >
-          Limpiar filtros
+          {t('audit.clear')}
         </button>
       </form>
       {resource.loading ? (
@@ -151,29 +124,29 @@ function AuditList() {
       ) : resource.error ? (
         <ErrorState error={resource.error} retry={resource.reload} />
       ) : !resource.data?.length ? (
-        <EmptyState>No hay eventos con estos filtros.</EmptyState>
+        <EmptyState>{t('audit.empty')}</EmptyState>
       ) : (
         <>
           <div className="table-toolbar">
             <span className="table-count-chip">
-              <strong>{resource.data.length}</strong> eventos en esta página
+              {t('audit.eventsOnPage', { count: resource.data.length })}
             </span>
           </div>
           <div
             className="table-wrap"
             tabIndex={0}
             role="region"
-            aria-label="Tabla de auditoría"
+            aria-label={t('audit.tableAria')}
           >
             <table>
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Acción</th>
-                  <th>Actor</th>
-                  <th>Rol</th>
-                  <th>Recurso</th>
-                  <th>IP</th>
+                  <th>{t('common.date')}</th>
+                  <th>{t('audit.action')}</th>
+                  <th>{t('audit.actor')}</th>
+                  <th>{t('common.role')}</th>
+                  <th>{t('audit.resource')}</th>
+                  <th>{t('common.ip')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,10 +154,10 @@ function AuditList() {
                   <tr key={e.id}>
                     <td>{date(e.created_at)}</td>
                     <td>
-                      <strong>{auditLabel(e.action, actions)}</strong>
+                      <strong>{auditActionLabel(locale, e.action)}</strong>
                       {e.details && Object.keys(e.details).length > 0 && (
                         <details>
-                          <summary>Detalles</summary>
+                          <summary>{t('common.details')}</summary>
                           <dl className="facts">
                             {Object.entries(e.details).map(([key, value]) => (
                               <div key={key}>
@@ -197,17 +170,19 @@ function AuditList() {
                       )}
                     </td>
                     <td>
-                      {e.actor_name || e.actor_user_id || 'Sin actor humano'}
+                      {e.actor_name || e.actor_user_id || t('audit.noActor')}
                     </td>
                     <td>{label(e.actor_role)}</td>
                     <td>
                       {e.resource_type
-                        ? auditLabel(e.resource_type, resourceTypes)
-                        : '—'}
+                        ? auditResourceLabel(locale, e.resource_type)
+                        : t('common.dash')}
                       <small className="mono">{e.resource_id}</small>
                     </td>
                     <td>
-                      <span className="mono">{e.ip_address || '—'}</span>
+                      <span className="mono">
+                        {e.ip_address || t('common.dash')}
+                      </span>
                     </td>
                   </tr>
                 ))}

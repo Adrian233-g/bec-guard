@@ -13,9 +13,11 @@ import {
   date,
   label,
 } from '../components';
+import { useI18n } from '../i18n';
 import type { AlertDetail as AlertData, EmailDetail, Verdict } from '../types';
 import { useResource } from '../useResource';
 export function AlertDetail() {
+  const { t } = useI18n();
   const { alertId } = useParams();
   const { user } = useAuth();
   const resource = useResource<AlertData>(`/alerts/${alertId}`);
@@ -27,11 +29,11 @@ export function AlertDetail() {
   return (
     <>
       <Link className="back-link" to="/alerts">
-        Volver a alertas
+        {t('alertDetail.back')}
       </Link>
       <PageHeader
-        title="Detalle de alerta"
-        description="Evidencia del sistema y revisión humana."
+        title={t('alertDetail.title')}
+        description={t('alertDetail.description')}
       />
       {notice && (
         <p role="status" className="notice">
@@ -50,22 +52,26 @@ export function AlertDetail() {
                 <AnalysisHeadline analysis={alert.analysis} />
                 {email.data && (
                   <div className="overview-identity">
-                    <h2>{email.data.subject || '(Sin asunto)'}</h2>
+                    <h2>{email.data.subject || t('common.noSubject')}</h2>
                     <p>
                       {email.data.sender_name} &lt;{email.data.sender_email}&gt;
                     </p>
-                    <small>Recibido {date(email.data.received_at)}</small>
+                    <small>
+                      {t('alertDetail.received', {
+                        date: date(email.data.received_at),
+                      })}
+                    </small>
                   </div>
                 )}
                 {user?.role !== 'EMPLOYEE' && (
                   <dl className="facts">
                     <div>
-                      <dt>Empleado</dt>
-                      <dd>{alert.owner_name || 'Sin propietario'}</dd>
+                      <dt>{t('alertDetail.employee')}</dt>
+                      <dd>{alert.owner_name || t('alerts.noOwner')}</dd>
                     </div>
                     <div>
-                      <dt>Buzón</dt>
-                      <dd>{alert.mailbox_email || 'No disponible'}</dd>
+                      <dt>{t('alertDetail.mailbox')}</dt>
+                      <dd>{alert.mailbox_email || t('common.notAvailable')}</dd>
                     </div>
                   </dl>
                 )}
@@ -73,7 +79,9 @@ export function AlertDetail() {
               <div className="overview-status">
                 <Badge value={alert.status} />
                 {alert.verdict && <Badge value={alert.verdict} />}
-                <small>Creada {date(alert.created_at)}</small>
+                <small>
+                  {t('alertDetail.created', { date: date(alert.created_at) })}
+                </small>
               </div>
             </section>
             <div className="detail-grid">
@@ -108,6 +116,7 @@ function ReviewPanel({
   onUpdate: () => void;
   notify: (text: string) => void;
 }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -126,16 +135,16 @@ function ReviewPanel({
       setVerdict(null);
       notify(
         action === 'claim'
-          ? 'Revisión asignada a ti.'
+          ? t('alertDetail.assignedNotice')
           : action === 'release'
-            ? 'Alerta liberada.'
-            : 'Decisión guardada. Alerta cerrada.',
+            ? t('alertDetail.releasedNotice')
+            : t('alertDetail.savedNotice'),
       );
       onUpdate();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         setVerdict(null);
-        notify('La alerta cambió durante la revisión. Se actualizó su estado.');
+        notify(t('alertDetail.conflictNotice'));
         onUpdate();
       } else setError(message(e));
     } finally {
@@ -151,41 +160,42 @@ function ReviewPanel({
   }
   return (
     <aside className="panel review-panel">
-      <h2>Revisión humana</h2>
+      <h2>{t('alertDetail.reviewTitle')}</h2>
       {alert.status === 'CLOSED' ? (
         <>
           <Badge value={alert.verdict} />
           <dl className="facts">
             <div>
-              <dt>Responsable</dt>
+              <dt>{t('alertDetail.owner')}</dt>
               <dd>{alert.assigned_to_name || alert.assigned_to}</dd>
             </div>
             <div>
-              <dt>Cerrada</dt>
+              <dt>{t('alertDetail.closedAt')}</dt>
               <dd>{date(alert.closed_at)}</dd>
             </div>
           </dl>
-          <h3>Resolución</h3>
+          <h3>{t('alertDetail.resolution')}</h3>
           <p className="resolution">{alert.resolution}</p>
-          <p className="muted">Decisión final registrada en auditoría.</p>
+          <p className="muted">{t('alertDetail.finalDecision')}</p>
         </>
       ) : (
         <>
           <p>
             {alert.status === 'OPEN'
-              ? 'Esta alerta está disponible para revisión.'
+              ? t('alertDetail.available')
               : own
-                ? 'En revisión por ti'
-                : `En revisión por ${alert.assigned_to_name || alert.assigned_to}`}
+                ? t('alertDetail.inReviewByYou')
+                : t('alertDetail.inReviewBy', {
+                    name:
+                      alert.assigned_to_name ||
+                      alert.assigned_to ||
+                      t('common.unassigned'),
+                  })}
           </p>
-          {!allowed && (
-            <p className="muted">
-              Tu rol permite consultar la evidencia y la decisión.
-            </p>
-          )}
+          {!allowed && <p className="muted">{t('alertDetail.readOnlyRole')}</p>}
           {allowed && alert.status === 'OPEN' && (
             <button disabled={busy} onClick={() => void mutate('claim')}>
-              Tomar revisión
+              {t('alertDetail.claim')}
             </button>
           )}
           {allowed &&
@@ -196,21 +206,21 @@ function ReviewPanel({
                   disabled={busy}
                   onClick={() => setVerdict('CONFIRMED_BEC')}
                 >
-                  Confirmar BEC
+                  {t('alertDetail.confirmBec')}
                 </button>
                 <button
                   className="secondary"
                   disabled={busy}
                   onClick={() => setVerdict('FALSE_POSITIVE')}
                 >
-                  Marcar falso positivo
+                  {t('alertDetail.markFalsePositive')}
                 </button>
                 <button
                   className="secondary"
                   disabled={busy}
                   onClick={() => void mutate('release')}
                 >
-                  Liberar revisión
+                  {t('alertDetail.release')}
                 </button>
               </div>
             )}
@@ -218,9 +228,7 @@ function ReviewPanel({
             alert.status === 'UNDER_REVIEW' &&
             !own &&
             !supervisor && (
-              <p className="muted">
-                Solo la persona asignada o un supervisor puede resolverla.
-              </p>
+              <p className="muted">{t('alertDetail.onlyAssigned')}</p>
             )}
         </>
       )}
@@ -229,19 +237,18 @@ function ReviewPanel({
           {error}
         </p>
       )}
-      {busy && <p role="status">Guardando…</p>}
+      {busy && <p role="status">{t('common.saving')}</p>}
       {verdict && (
         <Dialog
           title={label(verdict)}
           busy={busy}
           onClose={() => setVerdict(null)}
         >
-          <p>
-            Esta decisión cerrará la alerta. Explica la evidencia que sustenta
-            tu conclusión.
-          </p>
+          <p>{t('alertDetail.decisionWarning')}</p>
           <form onSubmit={resolve}>
-            <label htmlFor="resolution">Resolución</label>
+            <label htmlFor="resolution">
+              {t('alertDetail.resolutionLabel')}
+            </label>
             <textarea
               id="resolution"
               name="resolution"
@@ -257,7 +264,7 @@ function ReviewPanel({
             )}
             <div className="actions">
               <button type="submit" disabled={busy}>
-                {busy ? 'Guardando…' : 'Confirmar decisión'}
+                {busy ? t('common.saving') : t('alertDetail.confirmDecision')}
               </button>
               <button
                 type="button"
@@ -265,7 +272,7 @@ function ReviewPanel({
                 disabled={busy}
                 onClick={() => setVerdict(null)}
               >
-                Cancelar
+                {t('common.cancel')}
               </button>
             </div>
           </form>

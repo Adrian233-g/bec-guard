@@ -35,6 +35,7 @@ class AuditAction(StrEnum):
     MAILBOX_CREATED = "MAILBOX_CREATED"
     MAILBOX_UPDATED = "MAILBOX_UPDATED"
     MAILBOX_DISCONNECTED = "MAILBOX_DISCONNECTED"
+    ASSISTANT_COMMAND = "ASSISTANT_COMMAND"
 
 
 class AuditReason(StrEnum):
@@ -213,6 +214,71 @@ def record_alert_review(
         raise ValueError("Invalid review event")
     event = record_alert_created(session, actor=actor, alert_id=alert_id, peer=peer)
     event.action = action.value
+    return event
+
+
+ASSISTANT_INTENTS = {
+    "SET_THEME",
+    "SET_LANGUAGE",
+    "NAVIGATE",
+    "OPEN_ALERT",
+    "HELP",
+    "SUMMARIZE_DASHBOARD",
+    "UNKNOWN",
+}
+ASSISTANT_SOURCES = {"text", "voice"}
+ASSISTANT_LOCALES = {"es", "en"}
+ASSISTANT_ERROR_CODES = {
+    "INPUT_INVALID",
+    "LLM_NOT_CONFIGURED",
+    "LLM_TIMEOUT",
+    "LLM_RATE_LIMITED",
+    "LLM_PROVIDER_ERROR",
+    "LLM_INVALID_OUTPUT",
+}
+
+
+def record_assistant_event(
+    session: Session,
+    *,
+    actor: User,
+    intent: str,
+    source: str,
+    locale: str,
+    success: bool,
+    error_code: str | None = None,
+    peer: str | None = None,
+) -> AuditLog:
+    # Only fixed classifier metadata. The user message and the model reply never reach JSONB.
+    if (
+        intent not in ASSISTANT_INTENTS
+        or source not in ASSISTANT_SOURCES
+        or locale not in ASSISTANT_LOCALES
+        or (error_code is not None and error_code not in ASSISTANT_ERROR_CODES)
+    ):
+        raise ValueError("Invalid assistant audit metadata")
+    try:
+        address = str(parse_ip(peer)) if peer else None
+    except ValueError:
+        address = None
+    details = {
+        "intent": intent,
+        "source": source,
+        "locale": locale,
+        "success": "true" if success else "false",
+    }
+    if error_code is not None:
+        details["error_code"] = error_code
+    event = AuditLog(
+        actor_user_id=actor.id,
+        actor_role=actor.role,
+        action=AuditAction.ASSISTANT_COMMAND.value,
+        resource_type="assistant",
+        resource_id=None,
+        ip_address=address,
+        details=details,
+    )
+    session.add(event)
     return event
 
 

@@ -11,27 +11,30 @@ import {
   PageHeader,
   Pagination,
 } from '../components';
+import { useI18n } from '../i18n';
+import type { TranslationKey } from '../i18n/core';
 import type { Executive, Vendor } from '../types';
 import { useResource } from '../useResource';
 type Kind = 'executives' | 'vendors';
 type ContextRow = Executive | Vendor;
 const fields = {
   executives: [
-    ['name', 'Nombre', 'text', true, 200],
-    ['position', 'Cargo', 'text', true, 200],
-    ['department', 'Departamento', 'text', false, 200],
-    ['email', 'Correo legítimo', 'email', true, 320],
-    ['responsibilities', 'Funciones', 'text', false, 2000],
+    ['name', 'context.name', 'text', true, 200],
+    ['position', 'context.position', 'text', true, 200],
+    ['department', 'context.department', 'text', false, 200],
+    ['email', 'context.email', 'email', true, 320],
+    ['responsibilities', 'context.responsibilitiesLabel', 'text', false, 2000],
   ],
   vendors: [
-    ['name', 'Nombre', 'text', true, 200],
-    ['domain', 'Dominio legítimo', 'text', true, 253],
-    ['contact_email', 'Correo de contacto', 'email', false, 320],
-    ['bank_account_reference', 'Referencia bancaria', 'text', false, 256],
-    ['responsibilities', 'Funciones', 'text', false, 2000],
+    ['name', 'context.name', 'text', true, 200],
+    ['domain', 'context.domain', 'text', true, 253],
+    ['contact_email', 'context.contactEmail', 'email', false, 320],
+    ['bank_account_reference', 'context.bankReference', 'text', false, 256],
+    ['responsibilities', 'context.responsibilitiesLabel', 'text', false, 2000],
   ],
 } as const;
 export function ContextPage({ kind }: { kind: Kind }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const write = user?.role === 'ADMIN';
   const [params, setParams] = useSearchParams();
@@ -46,7 +49,10 @@ export function ContextPage({ kind }: { kind: Kind }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const title = kind === 'executives' ? 'Ejecutivos' : 'Proveedores';
+  const title =
+    kind === 'executives'
+      ? t('context.executivesTitle')
+      : t('context.vendorsTitle');
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -67,7 +73,7 @@ export function ContextPage({ kind }: { kind: Kind }) {
         body: JSON.stringify({ ...body, allowed_actions: allowedActions }),
       });
       setSelected(undefined);
-      setNotice(selected ? 'Cambios guardados.' : 'Registro creado.');
+      setNotice(selected ? t('context.saved') : t('context.created'));
       resource.reload();
     } catch (e) {
       setError(message(e));
@@ -83,7 +89,9 @@ export function ContextPage({ kind }: { kind: Kind }) {
         method: 'PATCH',
         body: JSON.stringify({ is_active: !row.is_active }),
       });
-      setNotice(row.is_active ? 'Registro desactivado.' : 'Registro activado.');
+      setNotice(
+        row.is_active ? t('context.deactivated') : t('context.activated'),
+      );
       resource.reload();
     } catch (e) {
       setNotice(message(e));
@@ -97,8 +105,8 @@ export function ContextPage({ kind }: { kind: Kind }) {
         title={title}
         description={
           kind === 'executives'
-            ? 'Identidades legítimas que aportan contexto al análisis.'
-            : 'Dominios y contactos legítimos de proveedores.'
+            ? t('context.executivesDescription')
+            : t('context.vendorsDescription')
         }
       >
         {write && (
@@ -108,7 +116,9 @@ export function ContextPage({ kind }: { kind: Kind }) {
               setSelected(null);
             }}
           >
-            {kind === 'executives' ? 'Añadir ejecutivo' : 'Añadir proveedor'}
+            {kind === 'executives'
+              ? t('context.addExecutive')
+              : t('context.addVendor')}
           </button>
         )}
       </PageHeader>
@@ -126,9 +136,9 @@ export function ContextPage({ kind }: { kind: Kind }) {
               setParams({ include_inactive: String(e.target.checked) })
             }
           />
-          Incluir inactivos
+          {t('context.includeInactive')}
         </label>
-        {!write && <p className="muted">Acceso de solo lectura</p>}
+        {!write && <p className="muted">{t('common.readOnly')}</p>}
       </div>
       {resource.loading ? (
         <LoadingState />
@@ -137,42 +147,44 @@ export function ContextPage({ kind }: { kind: Kind }) {
       ) : !resource.data?.length ? (
         <EmptyState>
           {kind === 'executives'
-            ? 'No hay ejecutivos registrados.'
-            : 'No hay proveedores registrados.'}
+            ? t('context.emptyExecutives')
+            : t('context.emptyVendors')}
         </EmptyState>
       ) : (
         <>
           <div className="table-toolbar">
             <span className="table-count-chip">
               <strong>{resource.data.length}</strong>{' '}
-              {kind === 'executives' ? 'ejecutivos' : 'proveedores'} registrados
+              {kind === 'executives'
+                ? t('context.registeredExecutives')
+                : t('context.registeredVendors')}
             </span>
           </div>
           <div
             className="table-wrap"
             tabIndex={0}
             role="region"
-            aria-label="Tabla de contexto organizacional"
+            aria-label={t('context.tableAria')}
           >
             <table>
               <thead>
                 <tr>
-                  <th>Nombre</th>
+                  <th>{t('context.name')}</th>
                   {kind === 'executives' ? (
                     <>
-                      <th>Cargo</th>
-                      <th>Departamento</th>
-                      <th>Correo legítimo</th>
+                      <th>{t('context.position')}</th>
+                      <th>{t('context.department')}</th>
+                      <th>{t('context.legitEmail')}</th>
                     </>
                   ) : (
                     <>
-                      <th>Dominio legítimo</th>
-                      <th>Contacto</th>
+                      <th>{t('context.legitDomain')}</th>
+                      <th>{t('context.contact')}</th>
                     </>
                   )}
-                  <th>Funciones</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
+                  <th>{t('context.responsibilities')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -184,22 +196,24 @@ export function ContextPage({ kind }: { kind: Kind }) {
                     {'position' in row ? (
                       <>
                         <td>{row.position}</td>
-                        <td>{row.department || '—'}</td>
+                        <td>{row.department || t('common.dash')}</td>
                         <td>{row.email}</td>
                       </>
                     ) : (
                       <>
                         <td>{row.domain}</td>
-                        <td>{row.contact_email || '—'}</td>
+                        <td>{row.contact_email || t('common.dash')}</td>
                       </>
                     )}
-                    <td>{row.responsibilities || 'Sin definir'}</td>
+                    <td>{row.responsibilities || t('common.undefined')}</td>
                     <td>
                       <span
                         className={`badge ${row.is_active ? 'badge-low' : 'badge-closed'}`}
                       >
                         <span className="badge-dot" aria-hidden="true" />
-                        {row.is_active ? 'Activo' : 'Inactivo'}
+                        {row.is_active
+                          ? t('common.active')
+                          : t('common.inactive')}
                       </span>
                     </td>
                     <td>
@@ -211,18 +225,20 @@ export function ContextPage({ kind }: { kind: Kind }) {
                             setError('');
                             setSelected(row);
                           }}
-                          aria-label={`${write ? 'Editar' : 'Ver'} ${row.name}`}
+                          aria-label={`${write ? t('common.edit') : t('common.view')} ${row.name}`}
                         >
-                          {write ? 'Editar' : 'Ver'}
+                          {write ? t('common.edit') : t('common.view')}
                         </button>
                         {write && (
                           <button
                             className="secondary"
                             disabled={busy}
                             onClick={() => void toggle(row)}
-                            aria-label={`${row.is_active ? 'Desactivar' : 'Activar'} ${row.name}`}
+                            aria-label={`${row.is_active ? t('common.deactivate') : t('common.activate')} ${row.name}`}
                           >
-                            {row.is_active ? 'Desactivar' : 'Activar'}
+                            {row.is_active
+                              ? t('common.deactivate')
+                              : t('common.activate')}
                           </button>
                         )}
                       </div>
@@ -246,45 +262,46 @@ export function ContextPage({ kind }: { kind: Kind }) {
       />
       {selected !== undefined && (
         <Dialog
-          title={`${selected ? (write ? 'Editar' : 'Consultar') : 'Añadir'} ${kind === 'executives' ? 'ejecutivo' : 'proveedor'}`}
+          title={`${selected ? (write ? t('context.editEntity') : t('context.viewEntity')) : t('context.addEntity')} ${
+            kind === 'executives' ? t('context.executive') : t('context.vendor')
+          }`}
           busy={busy}
           onClose={() => setSelected(undefined)}
         >
           <form onSubmit={(e) => void save(e)}>
             <div className="form-grid-2">
-              {fields[kind].map(([name, title, type, required, maxLength]) => (
-                <div key={name}>
-                  <label htmlFor={`context-${name}`}>
-                    {title}
-                    {!required && <small> (opcional)</small>}
-                  </label>
-                  <input
-                    id={`context-${name}`}
-                    name={name}
-                    type={type}
-                    required={required}
-                    maxLength={maxLength}
-                    readOnly={!write}
-                    autoComplete="off"
-                    defaultValue={
-                      selected && name in selected
-                        ? String(
-                            (selected as unknown as Record<string, unknown>)[
-                              name
-                            ] || '',
-                          )
-                        : ''
-                    }
-                  />
-                </div>
-              ))}
+              {fields[kind].map(
+                ([name, titleKey, type, required, maxLength]) => (
+                  <div key={name}>
+                    <label htmlFor={`context-${name}`}>
+                      {t(titleKey as TranslationKey)}
+                      {!required && <small> {t('common.optional')}</small>}
+                    </label>
+                    <input
+                      id={`context-${name}`}
+                      name={name}
+                      type={type}
+                      required={required}
+                      maxLength={maxLength}
+                      readOnly={!write}
+                      autoComplete="off"
+                      defaultValue={
+                        selected && name in selected
+                          ? String(
+                              (selected as unknown as Record<string, unknown>)[
+                                name
+                              ] || '',
+                            )
+                          : ''
+                      }
+                    />
+                  </div>
+                ),
+              )}
             </div>
             <ContextScope selected={selected} write={write} />
             {kind === 'vendors' && (
-              <p className="muted form-hint">
-                La referencia bancaria se usa únicamente como contexto
-                organizacional.
-              </p>
+              <p className="muted form-hint">{t('context.bankHint')}</p>
             )}
             {error && (
               <p role="alert" className="error">
@@ -294,7 +311,7 @@ export function ContextPage({ kind }: { kind: Kind }) {
             {write && (
               <div className="actions">
                 <button type="submit" disabled={busy}>
-                  {busy ? 'Guardando…' : 'Guardar cambios'}
+                  {busy ? t('common.saving') : t('common.save')}
                 </button>
                 <button
                   type="button"
@@ -302,7 +319,7 @@ export function ContextPage({ kind }: { kind: Kind }) {
                   disabled={busy}
                   onClick={() => setSelected(undefined)}
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
               </div>
             )}
@@ -320,15 +337,16 @@ function ContextScope({
   selected: ContextRow | null;
   write: boolean;
 }) {
+  const { t } = useI18n();
   const [defined, setDefined] = useState(selected?.allowed_actions != null);
   const choices = [
-    ['PAYMENT_REQUEST', 'Solicitudes de pago'],
-    ['BANK_ACCOUNT_CHANGE', 'Cambios de cuenta bancaria'],
-    ['SENSITIVE_DATA_REQUEST', 'Solicitudes de datos sensibles'],
+    ['PAYMENT_REQUEST', 'context.paymentRequests'],
+    ['BANK_ACCOUNT_CHANGE', 'context.bankChanges'],
+    ['SENSITIVE_DATA_REQUEST', 'context.sensitiveRequests'],
   ] as const;
   return (
     <fieldset className="context-scope">
-      <legend>Categorías de solicitudes dentro de sus funciones</legend>
+      <legend>{t('context.scopeLegend')}</legend>
       <label className="checkbox-label">
         <input
           type="checkbox"
@@ -337,14 +355,11 @@ function ContextScope({
           disabled={!write}
           onChange={(event) => setDefined(event.target.checked)}
         />
-        Definir categorías para este contacto
+        {t('context.defineCategories')}
       </label>
-      <p className="muted">
-        Si no se define, el sistema no asumirá qué solicitudes están fuera de
-        sus funciones.
-      </p>
+      <p className="muted">{t('context.scopeHint')}</p>
       {defined &&
-        choices.map(([value, title]) => (
+        choices.map(([value, titleKey]) => (
           <label key={value} className="checkbox-label">
             <input
               type="checkbox"
@@ -355,7 +370,7 @@ function ContextScope({
                 selected?.allowed_actions?.includes(value) ?? false
               }
             />
-            {title}
+            {t(titleKey)}
           </label>
         ))}
     </fieldset>

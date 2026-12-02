@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
 import { IconAlerts, IconMail } from './icons';
+import { useI18n } from './i18n';
 import type { EmailSummary, Notification } from './types';
 
 const POLL_MS = 10_000;
@@ -12,6 +13,7 @@ type LiveNotice =
   | { kind: 'email'; id: string; item: EmailSummary };
 
 export function LiveUpdates() {
+  const { t } = useI18n();
   const [notices, setNotices] = useState<LiveNotice[]>([]);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export function LiveUpdates() {
   }, []);
 
   return (
-    <aside className="live-notices" aria-label="Novedades">
+    <aside className="live-notices" aria-label={t('live.aria')}>
       {notices.map((notice) => (
         <LiveNoticeCard
           key={`${notice.kind}-${notice.id}`}
@@ -113,6 +115,7 @@ function LiveNoticeCard({
     );
     return () => window.clearTimeout(timer);
   }, [notice.kind, notice.id, onDismiss]);
+  const { t } = useI18n();
   const isAlert = notice.kind === 'alert';
   const sender = notice.item.sender_name || notice.item.sender_email;
   return (
@@ -124,13 +127,13 @@ function LiveNoticeCard({
         {isAlert ? <IconAlerts /> : <IconMail />}
       </div>
       <div className="live-notice-body">
-        <h2>{isAlert ? 'Alerta de posible fraude' : 'Correo nuevo'}</h2>
+        <h2>{isAlert ? t('live.alertTitle') : t('live.emailTitle')}</h2>
         <p className="live-notice-subject">
-          {notice.item.subject || '(Sin asunto)'}
+          {notice.item.subject || t('common.noSubject')}
         </p>
         <p className="live-notice-meta">
           {sender}
-          {isAlert && ` · Riesgo ${notice.item.risk_score}/100`}
+          {isAlert && t('live.risk', { score: notice.item.risk_score })}
         </p>
         <Link
           to={
@@ -138,15 +141,13 @@ function LiveNoticeCard({
           }
           onClick={() => onDismiss(notice.kind, notice.id)}
         >
-          {isAlert ? 'Revisar alerta' : 'Ver correo'}
+          {isAlert ? t('live.reviewAlert') : t('live.viewEmail')}
         </Link>
       </div>
       <button
         className="live-notice-close"
         type="button"
-        aria-label={
-          isAlert ? 'Cerrar alerta emergente' : 'Cerrar aviso de correo'
-        }
+        aria-label={isAlert ? t('live.closeAlert') : t('live.closeEmail')}
         onClick={() => onDismiss(notice.kind, notice.id)}
       >
         <svg

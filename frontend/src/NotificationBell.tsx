@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, message } from './api';
 import { date, label } from './components';
+import { useI18n } from './i18n';
 import { IconBell } from './icons';
 import type { Notification } from './types';
 
 const REFRESH_MS = 60_000;
 
 export function NotificationBell() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const [items, setItems] = useState<Notification[] | null>(null);
@@ -117,11 +119,15 @@ export function NotificationBell() {
         className="secondary notification-button"
         aria-expanded={open}
         aria-controls="notification-panel"
-        aria-label={count ? `Avisos, ${count} sin leer` : 'Avisos'}
+        aria-label={
+          count
+            ? t('notifications.ariaUnread', { count })
+            : t('notifications.aria')
+        }
         onClick={toggle}
       >
         <IconBell aria-hidden="true" />
-        <span>Avisos</span>
+        <span>{t('notifications.aria')}</span>
         {count > 0 && (
           <span className="notification-count" aria-hidden="true">
             {count > 99 ? '99+' : count}
@@ -132,17 +138,17 @@ export function NotificationBell() {
         <section
           id="notification-panel"
           className="notification-panel"
-          aria-label="Avisos"
+          aria-label={t('notifications.title')}
         >
           <header>
-            <h2>Avisos</h2>
+            <h2>{t('notifications.title')}</h2>
             {count > 0 && (
               <button
                 className="secondary"
                 disabled={busy}
                 onClick={() => void markAllRead()}
               >
-                Marcar todos leídos
+                {t('notifications.markAll')}
               </button>
             )}
           </header>
@@ -151,9 +157,9 @@ export function NotificationBell() {
               {error}
             </p>
           ) : items === null ? (
-            <p className="state">Cargando avisos…</p>
+            <p className="state">{t('notifications.loading')}</p>
           ) : items.length === 0 ? (
-            <p className="state empty">No tienes avisos.</p>
+            <p className="state empty">{t('notifications.empty')}</p>
           ) : (
             <ul>
               {items.map((notification) => (
@@ -167,14 +173,20 @@ export function NotificationBell() {
                     to={`/alerts/${notification.alert_id}`}
                     onClick={() => void markRead(notification)}
                   >
-                    <strong>{notification.subject || '(Sin asunto)'}</strong>
+                    <strong>
+                      {notification.subject || t('common.noSubject')}
+                    </strong>
                     <small>
-                      {notification.sender_name || notification.sender_email} ·
-                      Riesgo {label(notification.risk_level)} (
-                      {notification.risk_score}/100)
+                      {notification.sender_name || notification.sender_email} ·{' '}
+                      {t('notifications.riskLine', {
+                        risk: label(notification.risk_level),
+                        score: notification.risk_score,
+                      })}
                     </small>
                     <small>
-                      {notification.read_at ? '' : 'Sin leer · '}
+                      {notification.read_at
+                        ? ''
+                        : t('notifications.unreadPrefix')}
                       {date(notification.created_at)}
                     </small>
                   </Link>

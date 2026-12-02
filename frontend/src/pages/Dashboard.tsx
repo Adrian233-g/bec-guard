@@ -8,17 +8,20 @@ import {
   date,
   label,
 } from '../components';
+import { useI18n } from '../i18n';
+import { getActiveLocale, shortDateFor } from '../i18n/core';
 import { IconArrowRight } from '../icons';
 import type { AlertSummary, Dashboard as DashboardData } from '../types';
 import { ALERT_THRESHOLD } from '../analysis';
 import { useResource } from '../useResource';
 export function Dashboard() {
+  const { t } = useI18n();
   const resource = useResource<DashboardData>('/dashboard/summary');
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description="Seguimiento de correos analizados y alertas que requieren revisión."
+        title={t('dashboard.title')}
+        description={t('dashboard.description')}
       />
       {resource.loading ? (
         <LoadingState />
@@ -31,6 +34,8 @@ export function Dashboard() {
   );
 }
 function DashboardContent({ data }: { data: DashboardData }) {
+  const { t } = useI18n();
+  const locale = getActiveLocale();
   const recent = useResource<AlertSummary[]>('/alerts?limit=5');
   const totalAlerts =
     data.alerts.open + data.alerts.under_review + data.alerts.closed;
@@ -47,21 +52,25 @@ function DashboardContent({ data }: { data: DashboardData }) {
         <div className="workload-summary">
           <div className="workload-badge">
             <span className="workload-badge-dot" aria-hidden="true" />
-            <span>Guardia de triaje</span>
+            <span>{t('dashboard.triage')}</span>
           </div>
-          <span>Alertas pendientes</span>
+          <span>{t('dashboard.pendingAlerts')}</span>
           <strong>{data.alerts.open + data.alerts.under_review}</strong>
           <Link to="/alerts">
-            <span>Ver cola de alertas</span>
+            <span>{t('dashboard.viewQueue')}</span>
             <IconArrowRight aria-hidden="true" />
           </Link>
         </div>
         <div className="workload-breakdown">
-          <p>Estado de las {totalAlerts} alertas</p>
+          <p>{t('dashboard.statusOf', { count: totalAlerts })}</p>
           <div
             className="status-track"
             role="img"
-            aria-label={`${data.alerts.open} alertas abiertas, ${data.alerts.under_review} en revisión y ${data.alerts.closed} cerradas`}
+            aria-label={t('dashboard.statusAria', {
+              open: data.alerts.open,
+              review: data.alerts.under_review,
+              closed: data.alerts.closed,
+            })}
           >
             {totalAlerts > 0 && (
               <>
@@ -88,15 +97,15 @@ function DashboardContent({ data }: { data: DashboardData }) {
           </div>
           <dl>
             <div>
-              <dt>Abiertas</dt>
+              <dt>{t('dashboard.open')}</dt>
               <dd>{data.alerts.open}</dd>
             </div>
             <div>
-              <dt>En revisión</dt>
+              <dt>{t('dashboard.underReview')}</dt>
               <dd>{data.alerts.under_review}</dd>
             </div>
             <div>
-              <dt>Cerradas</dt>
+              <dt>{t('dashboard.closed')}</dt>
               <dd>{data.alerts.closed}</dd>
             </div>
           </dl>
@@ -107,24 +116,24 @@ function DashboardContent({ data }: { data: DashboardData }) {
         aria-labelledby="email-summary-title"
       >
         <div className="dashboard-section-heading">
-          <h2 id="email-summary-title">Correos y análisis</h2>
-          <p>Actividad acumulada de recepción y análisis.</p>
+          <h2 id="email-summary-title">{t('dashboard.emailsAnalyses')}</h2>
+          <p>{t('dashboard.activity')}</p>
         </div>
         <dl className="metric-strip email-metrics">
           <div>
-            <dt>Correos recibidos</dt>
+            <dt>{t('dashboard.emailsReceived')}</dt>
             <dd>{data.emails_total}</dd>
           </div>
           <div>
-            <dt>Análisis completos con IA</dt>
+            <dt>{t('dashboard.completed')}</dt>
             <dd>{data.analyses_completed}</dd>
           </div>
           <div>
-            <dt>Análisis limitados a reglas</dt>
+            <dt>{t('dashboard.fallback')}</dt>
             <dd>{data.analyses_fallback}</dd>
           </div>
           <div>
-            <dt>Errores de análisis</dt>
+            <dt>{t('dashboard.errors')}</dt>
             <dd className={data.analyses_error ? 'error' : ''}>
               {data.analyses_error}
             </dd>
@@ -133,11 +142,9 @@ function DashboardContent({ data }: { data: DashboardData }) {
       </section>
       <div className="dashboard-grid">
         <section className="panel">
-          <h2>Riesgo de los análisis</h2>
+          <h2>{t('dashboard.riskTitle')}</h2>
           <p className="muted">
-            Cantidad de análisis completos y limitados a reglas por nivel de
-            riesgo. Desde {ALERT_THRESHOLD}/100 se genera una alerta automática;
-            el riesgo medio (40–69) queda para revisión manual.
+            {t('dashboard.riskDescription', { threshold: ALERT_THRESHOLD })}
           </p>
           <ul className="bar-list">
             {risks.map(([risk, count]) => (
@@ -157,12 +164,10 @@ function DashboardContent({ data }: { data: DashboardData }) {
           </ul>
         </section>
         <section className="panel">
-          <h2>Patrones en los análisis</h2>
-          <p className="muted">
-            Cantidad de análisis por tipo BEC identificado.
-          </p>
+          <h2>{t('dashboard.patternsTitle')}</h2>
+          <p className="muted">{t('dashboard.patternsDescription')}</p>
           {!data.bec_type_distribution.length ? (
-            <EmptyState>Aún no hay tipos BEC identificados.</EmptyState>
+            <EmptyState>{t('dashboard.noTypes')}</EmptyState>
           ) : (
             <ul className="bar-list">
               {data.bec_type_distribution.map((t) => (
@@ -180,10 +185,8 @@ function DashboardContent({ data }: { data: DashboardData }) {
           )}
         </section>
         <section className="panel activity-panel">
-          <h2>Alertas generadas por día</h2>
-          <p className="muted">
-            Cantidad de alertas creadas en los últimos 7 días.
-          </p>
+          <h2>{t('dashboard.dailyTitle')}</h2>
+          <p className="muted">{t('dashboard.dailyDescription')}</p>
           <div className="activity">
             {data.alerts_last_7_days.map((d) => (
               <div key={d.date}>
@@ -191,13 +194,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
                 <div className="activity-track">
                   <span style={{ height: `${(d.count / maxDays) * 100}%` }} />
                 </div>
-                <span>
-                  {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('es-PE', {
-                    month: 'short',
-                    day: 'numeric',
-                    timeZone: 'UTC',
-                  })}
-                </span>
+                <span>{shortDateFor(locale, d.date)}</span>
               </div>
             ))}
           </div>
@@ -208,31 +205,31 @@ function DashboardContent({ data }: { data: DashboardData }) {
         aria-labelledby="alert-results-title"
       >
         <div className="dashboard-section-heading">
-          <h2 id="alert-results-title">Resultados de alertas</h2>
-          <p>Veredictos registrados durante la revisión de alertas.</p>
+          <h2 id="alert-results-title">{t('dashboard.verdictTitle')}</h2>
+          <p>{t('dashboard.verdictDescription')}</p>
         </div>
         <dl className="metric-strip verdict-metrics">
           <div>
-            <dt>Alertas con BEC confirmado</dt>
+            <dt>{t('dashboard.confirmed')}</dt>
             <dd>{data.verdicts.confirmed_bec}</dd>
           </div>
           <div>
-            <dt>Alertas con falso positivo</dt>
+            <dt>{t('dashboard.falsePositive')}</dt>
             <dd>{data.verdicts.false_positive}</dd>
           </div>
         </dl>
       </section>
       <section className="panel">
         <div className="section-heading">
-          <h2>Alertas recientes</h2>
-          <Link to="/alerts">Ver todas las alertas</Link>
+          <h2>{t('dashboard.recentTitle')}</h2>
+          <Link to="/alerts">{t('dashboard.viewAll')}</Link>
         </div>
         {recent.loading ? (
           <LoadingState />
         ) : recent.error ? (
           <ErrorState error={recent.error} retry={recent.reload} />
         ) : !recent.data?.length ? (
-          <EmptyState>No se han generado alertas.</EmptyState>
+          <EmptyState>{t('dashboard.noAlerts')}</EmptyState>
         ) : (
           <ul className="recent-alerts">
             {recent.data.map((a) => (
@@ -240,7 +237,7 @@ function DashboardContent({ data }: { data: DashboardData }) {
                 <Badge value={a.risk_level} />
                 <div>
                   <Link to={`/alerts/${a.id}`}>
-                    {a.subject || '(Sin asunto)'}
+                    {a.subject || t('common.noSubject')}
                   </Link>
                   <small>{a.sender_name || a.sender_email}</small>
                 </div>

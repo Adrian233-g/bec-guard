@@ -2,10 +2,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError, message } from '../api';
 import { Badge, ErrorState, LoadingState, PageHeader } from '../components';
+import { useI18n } from '../i18n';
 import type { Mailbox } from '../types';
 import { useResource } from '../useResource';
 
 export function Account() {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +24,7 @@ export function Account() {
     const form = e.currentTarget;
     const data = new FormData(form);
     if (data.get('new') !== data.get('confirm')) {
-      setError('Las contraseñas nuevas no coinciden.');
+      setError(t('account.passwordMismatch'));
       return;
     }
     setBusy(true);
@@ -37,11 +39,11 @@ export function Account() {
         }),
       });
       form.reset();
-      setNotice('Contraseña actualizada.');
+      setNotice(t('account.passwordUpdated'));
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 400
-          ? 'Comprueba tu contraseña actual y elige una nueva diferente de al menos 12 caracteres.'
+          ? t('account.passwordInvalid')
           : message(e),
       );
     } finally {
@@ -65,14 +67,12 @@ export function Account() {
         body: JSON.stringify({ email_address: email, provider: 'gmail' }),
       });
       form.reset();
-      setMailboxNotice(
-        'Dirección registrada. La conexión de Gmail aún está pendiente.',
-      );
+      setMailboxNotice(t('account.mailboxRegistered'));
       mailboxResource.reload();
     } catch (e) {
       setMailboxError(
         e instanceof ApiError && e.status === 409
-          ? 'La dirección ya está registrada o ya posees un buzón activo.'
+          ? t('account.mailboxConflict')
           : message(e),
       );
     } finally {
@@ -94,13 +94,13 @@ export function Account() {
         method: 'POST',
         body: JSON.stringify({ app_password: appPassword }),
       });
-      setMailboxNotice('Gmail conectado. Se analizarán los correos nuevos.');
+      setMailboxNotice(t('account.gmailConnected'));
       mailboxResource.reload();
     } catch (e) {
       setMailboxError(
         e instanceof ApiError && e.status === 400
-          ? 'Gmail rechazó la contraseña de aplicación. Comprueba los datos e inténtalo de nuevo.'
-          : 'No se pudo completar la conexión. Puede requerir una revisión del administrador.',
+          ? t('account.gmailRejected')
+          : t('account.connectionFailed'),
       );
       mailboxResource.reload();
     } finally {
@@ -116,14 +116,10 @@ export function Account() {
     setMailboxNotice('');
     try {
       await api(`/mailboxes/${mailbox.id}/disconnect`, { method: 'POST' });
-      setMailboxNotice(
-        'Gmail desconectado. Ya no se analizarán correos nuevos.',
-      );
+      setMailboxNotice(t('account.gmailDisconnected'));
       mailboxResource.reload();
     } catch {
-      setMailboxError(
-        'No se pudo completar la desconexión. Puede requerir una revisión del administrador.',
-      );
+      setMailboxError(t('account.disconnectFailed'));
       mailboxResource.reload();
     } finally {
       setMailboxBusy(false);
@@ -133,8 +129,8 @@ export function Account() {
   return (
     <>
       <PageHeader
-        title="Mi cuenta"
-        description="Gestiona tu buzón personal y tus credenciales de acceso."
+        title={t('account.title')}
+        description={t('account.description')}
       />
       {notice && (
         <p role="status" className="notice">
@@ -148,11 +144,8 @@ export function Account() {
       )}
 
       <section className="panel" aria-labelledby="mailbox-heading">
-        <h2 id="mailbox-heading">Buzón personal</h2>
-        <p className="muted">
-          Conecta tu Gmail con una contraseña de aplicación de Google. Se
-          analizarán los correos nuevos mientras el sistema esté encendido.
-        </p>
+        <h2 id="mailbox-heading">{t('account.mailboxTitle')}</h2>
+        <p className="muted">{t('account.mailboxHint')}</p>
 
         {mailboxNotice && (
           <p role="status" className="notice">
@@ -176,17 +169,17 @@ export function Account() {
           <div className="mailbox-card">
             <dl className="facts">
               <div>
-                <dt>Dirección de correo</dt>
+                <dt>{t('account.address')}</dt>
                 <dd>
                   <strong>{mailbox.email_address}</strong>
                 </dd>
               </div>
               <div>
-                <dt>Proveedor</dt>
+                <dt>{t('account.provider')}</dt>
                 <dd>{mailbox.provider.toUpperCase()}</dd>
               </div>
               <div>
-                <dt>Estado del registro</dt>
+                <dt>{t('account.registryStatus')}</dt>
                 <dd>
                   <Badge value={mailbox.status} />
                 </dd>
@@ -197,17 +190,16 @@ export function Account() {
                 disabled={mailboxBusy}
                 onClick={() => void disconnectMailbox()}
               >
-                Desconectar Gmail
+                {t('account.disconnect')}
               </button>
             ) : mailbox.needs_reconciliation ? (
               <p role="status" className="threshold-note">
-                La conexión requiere revisión del administrador antes de volver
-                a intentarlo.
+                {t('account.reconciliation')}
               </p>
             ) : (
               <form onSubmit={(e) => void connectMailbox(e)}>
                 <label htmlFor="app-password">
-                  Contraseña de aplicación de Google
+                  {t('account.appPasswordLabel')}
                 </label>
                 <input
                   id="app-password"
@@ -217,30 +209,27 @@ export function Account() {
                   required
                   maxLength={128}
                 />
-                <p className="muted">
-                  Usa la contraseña de aplicación, no la contraseña habitual de
-                  Gmail.
-                </p>
+                <p className="muted">{t('account.appPasswordHint')}</p>
                 <button disabled={mailboxBusy}>
-                  {mailboxBusy ? 'Conectando…' : 'Conectar Gmail'}
+                  {mailboxBusy ? t('account.connecting') : t('account.connect')}
                 </button>
               </form>
             )}
           </div>
         ) : (
           <form onSubmit={(e) => void submitMailbox(e)}>
-            <label htmlFor="mailbox-email">
-              Dirección de correo electrónico
-            </label>
+            <label htmlFor="mailbox-email">{t('account.emailLabel')}</label>
             <input
               id="mailbox-email"
               name="email_address"
               type="email"
-              placeholder="tu.nombre@organizacion.com"
+              placeholder={t('account.emailPlaceholder')}
               required
               maxLength={320}
             />
-            <button disabled={mailboxBusy}>Registrar dirección</button>
+            <button disabled={mailboxBusy}>
+              {t('account.registerAddress')}
+            </button>
           </form>
         )}
       </section>
@@ -250,10 +239,12 @@ export function Account() {
         aria-labelledby="password-heading"
         style={{ marginTop: '2rem' }}
       >
-        <h2 id="password-heading">Seguridad de la sesión</h2>
+        <h2 id="password-heading">{t('account.securityTitle')}</h2>
         <form onSubmit={(e) => void submitPassword(e)}>
           <div className="form-group">
-            <label htmlFor="current-password">Contraseña actual</label>
+            <label htmlFor="current-password">
+              {t('account.currentPassword')}
+            </label>
             <input
               id="current-password"
               name="current"
@@ -265,7 +256,7 @@ export function Account() {
           </div>
           <div className="form-grid-2">
             <div>
-              <label htmlFor="new-password">Contraseña nueva</label>
+              <label htmlFor="new-password">{t('account.newPassword')}</label>
               <input
                 id="new-password"
                 name="new"
@@ -278,7 +269,7 @@ export function Account() {
             </div>
             <div>
               <label htmlFor="confirm-password">
-                Confirmar contraseña nueva
+                {t('account.confirmPassword')}
               </label>
               <input
                 id="confirm-password"
@@ -292,7 +283,7 @@ export function Account() {
             </div>
           </div>
           <div style={{ marginTop: '18px' }}>
-            <button disabled={busy}>Cambiar contraseña</button>
+            <button disabled={busy}>{t('account.changePassword')}</button>
           </div>
         </form>
       </section>

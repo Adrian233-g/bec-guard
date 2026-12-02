@@ -1,48 +1,24 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useI18n } from './i18n';
+import { dateFor, getActiveLocale, labelFor } from './i18n/core';
 import type { Risk } from './types';
-export const labels: Record<string, string> = {
-  LOW: 'Bajo',
-  MEDIUM: 'Medio',
-  HIGH: 'Alto',
-  CRITICAL: 'Crítico',
-  OPEN: 'Abierta',
-  UNDER_REVIEW: 'En revisión',
-  CLOSED: 'Cerrada',
-  CONFIRMED_BEC: 'BEC confirmado',
-  FALSE_POSITIVE: 'Falso positivo',
-  EXECUTIVE_IMPERSONATION: 'Suplantación ejecutiva',
-  VENDOR_FRAUD: 'Fraude de proveedor',
-  BANK_ACCOUNT_CHANGE: 'Cambio de cuenta',
-  SENSITIVE_DATA_REQUEST: 'Solicitud de datos',
-  OTHER: 'Otro patrón BEC',
-  ADMIN: 'Administrador',
-  MANAGER: 'Supervisor (histórico)',
-  EMPLOYEE: 'Empleado',
-  PENDING: 'Pendiente de verificación',
-  ACTIVE: 'Activo',
-  DISCONNECTED: 'Desconectado',
-  ERROR: 'Error',
-  ANALYST: 'Analista',
-  AUDITOR: 'Auditor (histórico)',
-};
+
 export const label = (value: string | null | undefined) =>
-  value ? labels[value] || value : '—';
+  labelFor(getActiveLocale(), value);
+
 export const date = (value: string | null | undefined) =>
-  value
-    ? new Date(value).toLocaleString('es-PE', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-    : '—';
+  dateFor(getActiveLocale(), value);
+
 export function Badge({ value }: { value: string | null | undefined }) {
+  useI18n();
   return value ? (
     <span className={`badge badge-${value.toLowerCase()}`}>
       <span className="badge-dot" aria-hidden="true" />
       {label(value)}
     </span>
   ) : (
-    <span>—</span>
+    <span>{label(null)}</span>
   );
 }
 export function RiskBadge({ risk }: { risk: Risk | null }) {
@@ -68,9 +44,10 @@ export function PageHeader({
   );
 }
 export function LoadingState() {
+  const { t } = useI18n();
   return (
     <p className="state" role="status">
-      Cargando información…
+      {t('common.loading')}
     </p>
   );
 }
@@ -81,12 +58,13 @@ export function ErrorState({
   error: string;
   retry?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="state error" role="alert">
       <p>{error}</p>
       {retry && (
         <button className="secondary" onClick={retry}>
-          Reintentar
+          {t('common.retry')}
         </button>
       )}
     </div>
@@ -104,22 +82,25 @@ export function Pagination({
   count: number;
   onChange: (offset: number) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <nav className="pagination" aria-label="Paginación">
-      <span>{count ? `${offset + 1}–${offset + count}` : '0 resultados'}</span>
+    <nav className="pagination" aria-label={t('common.pagination')}>
+      <span>
+        {count ? `${offset + 1}–${offset + count}` : t('common.noResults')}
+      </span>
       <button
         className="secondary"
         disabled={!offset}
         onClick={() => onChange(Math.max(0, offset - 25))}
       >
-        Anterior
+        {t('common.previous')}
       </button>
       <button
         className="secondary"
         disabled={count < 25}
         onClick={() => onChange(offset + 25)}
       >
-        Siguiente
+        {t('common.next')}
       </button>
     </nav>
   );
@@ -135,6 +116,7 @@ export function Dialog({
   onClose: () => void;
   busy?: boolean;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -175,11 +157,11 @@ export function Dialog({
         <h2 id="dialog-title">{title}</h2>
         <button
           className="secondary"
-          aria-label="Cerrar diálogo"
+          aria-label={t('common.closeDialog')}
           disabled={busy}
           onClick={onClose}
         >
-          Cerrar
+          {t('common.close')}
         </button>
       </div>
       {children}

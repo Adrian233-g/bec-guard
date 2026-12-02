@@ -50,6 +50,31 @@ class LLMSettings(BaseSettings):
     groq_api_key: SecretStr = SecretStr("")
 
 
+class AssistantSettings(BaseSettings):
+    """Isolated command classifier; no executable tools and no email content."""
+
+    model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore", hide_input_in_errors=True)
+
+    assistant_enabled: bool = True
+    assistant_provider: Literal["google", "groq"] = "google"
+    assistant_model: str = Field(default="", max_length=200)
+    assistant_timeout_seconds: float = Field(default=20, ge=1, le=120)
+    assistant_max_input_chars: int = Field(default=500, ge=1, le=2000)
+    assistant_rate_limit_per_minute: int = Field(default=20, ge=1, le=120)
+    google_api_key: SecretStr = SecretStr("")
+    groq_api_key: SecretStr = SecretStr("")
+
+    def llm_settings(self) -> LLMSettings:
+        return LLMSettings(
+            _env_file=None,
+            llm_provider=self.assistant_provider,
+            llm_model=self.assistant_model,
+            llm_timeout_seconds=self.assistant_timeout_seconds,
+            google_api_key=self.google_api_key,
+            groq_api_key=self.groq_api_key,
+        )
+
+
 class TrainedModelSettings(BaseSettings):
     """Local, explicitly pinned inference artifact; never fetched from a request."""
 

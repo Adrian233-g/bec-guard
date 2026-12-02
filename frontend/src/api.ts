@@ -1,23 +1,25 @@
+import { getActiveLocale, translate } from './i18n/core';
+import type { TranslationKey } from './i18n/core';
+
 export const tokenKey = 'bec-guard.access-token';
+const errorKeyByStatus: Record<number, TranslationKey> = {
+  400: 'errors.badRequest',
+  401: 'errors.unauthorized',
+  403: 'errors.forbidden',
+  404: 'errors.notFound',
+  409: 'errors.conflict',
+  429: 'errors.rateLimited',
+};
 export class ApiError extends Error {
   constructor(
     public status: number,
     public data: unknown,
   ) {
     super(
-      status === 403
-        ? 'No tienes permisos para realizar esta acción.'
-        : status === 404
-          ? 'No se encontró el recurso solicitado.'
-          : status === 409
-            ? 'El recurso cambió. Revisa su estado actual.'
-            : status === 400
-              ? 'Revisa los campos y vuelve a intentarlo.'
-              : status === 401
-                ? 'La sesión terminó. Inicia sesión de nuevo.'
-                : status === 429
-                  ? 'El proveedor de IA alcanzó su límite de uso. Espera un momento y reintenta manualmente.'
-                  : 'El servicio no está disponible. Vuelve a intentarlo.',
+      translate(
+        getActiveLocale(),
+        errorKeyByStatus[status] ?? 'errors.unavailable',
+      ),
     );
   }
 }
@@ -54,7 +56,7 @@ export async function api<T>(
 export function message(error: unknown): string {
   return error instanceof ApiError
     ? error.message
-    : 'No se pudo completar la operación. Vuelve a intentarlo.';
+    : translate(getActiveLocale(), 'errors.generic');
 }
 
 export async function authenticatedDownload(

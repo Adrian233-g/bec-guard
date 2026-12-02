@@ -24,7 +24,9 @@ import { AuthProvider, useAuth } from './auth';
 import { ErrorState, LoadingState, label } from './components';
 import { NotificationBell } from './NotificationBell';
 import { LiveUpdates } from './LiveUpdates';
+import { Assistant } from './Assistant';
 import { ThemeProvider, ThemeToggle } from './theme';
+import { LocaleProvider, LocaleToggle, useI18n } from './i18n';
 import {
   IconAccount,
   IconAlerts,
@@ -42,6 +44,7 @@ import {
 } from './icons';
 
 function Login() {
+  const { t } = useI18n();
   const { user, login } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +70,7 @@ function Login() {
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 401
-          ? 'Correo o contraseña incorrectos.'
+          ? t('login.invalidCredentials')
           : message(e),
       );
     } finally {
@@ -89,24 +92,27 @@ function Login() {
           <span>BEC Guard</span>
         </div>
         <h1>
-          Una decisión informada.
+          {t('login.headline')}
           <br />
-          Una amenaza contenida.
+          {t('login.headline2')}
         </h1>
-        <p>Revisa señales de fraude empresarial y documenta cada decisión.</p>
-        <div className="login-rule">Detección explicable · Revisión humana</div>
-        <div className="login-telemetry" aria-label="Estado del sistema">
+        <p>{t('login.subtitle')}</p>
+        <div className="login-rule">{t('login.rule')}</div>
+        <div className="login-telemetry" aria-label={t('login.telemetry')}>
           <span className="telemetry-dot" aria-hidden="true" />
-          <span>Gateway SOC Operativo · Sesión Segura TLS</span>
+          <span>{t('login.telemetry')}</span>
         </div>
       </section>
       <section className="login-form">
-        <ThemeToggle />
+        <div className="login-preferences">
+          <LocaleToggle />
+          <ThemeToggle />
+        </div>
         <form onSubmit={(e) => void submit(e)}>
-          <h2>Iniciar sesión</h2>
-          <p>Accede a tu espacio de revisión.</p>
+          <h2>{t('login.title')}</h2>
+          <p>{t('login.prompt')}</p>
           <fieldset disabled={busy} className="login-fieldset">
-            <label htmlFor="email">Correo electrónico</label>
+            <label htmlFor="email">{t('login.email')}</label>
             <input
               id="email"
               name="email"
@@ -119,7 +125,7 @@ function Login() {
               aria-invalid={Boolean(error)}
               aria-describedby={error ? 'login-error' : undefined}
             />
-            <label htmlFor="password">Contraseña</label>
+            <label htmlFor="password">{t('login.password')}</label>
             <div className="password-input-wrap">
               <input
                 id="password"
@@ -141,10 +147,14 @@ function Login() {
                 onClick={() => setShowPassword((prev) => !prev)}
                 disabled={busy}
                 aria-label={
-                  showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  showPassword
+                    ? t('login.hidePassword')
+                    : t('login.showPassword')
                 }
                 title={
-                  showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  showPassword
+                    ? t('login.hidePassword')
+                    : t('login.showPassword')
                 }
                 tabIndex={-1}
               >
@@ -153,7 +163,7 @@ function Login() {
             </div>
             {capsLockActive && (
               <div className="caps-lock-pill" role="status">
-                <span aria-hidden="true">⇪</span> Bloq Mayús activado
+                <span aria-hidden="true">⇪</span> {t('login.capsLock')}
               </div>
             )}
           </fieldset>
@@ -166,16 +176,16 @@ function Login() {
             )}
           </div>
           <button disabled={busy} type="submit" aria-busy={busy}>
-            {busy ? 'Iniciando sesión…' : 'Iniciar sesión'}
+            {busy ? t('login.submitting') : t('login.submit')}
           </button>
           <div className="login-support">
-            <p className="login-support-prompt">
-              ¿Problemas para acceder a tu cuenta?
-            </p>
+            <p className="login-support-prompt">{t('login.supportPrompt')}</p>
             <p className="login-support-help">
-              Las cuentas son aprovisionadas por el administrador de seguridad.
-              Si olvidaste tu contraseña o requieres acceso, contacta al{' '}
-              <a href="mailto:soc-admin@becguard.local">equipo del SOC</a>.
+              {t('login.supportHelp')}
+              <a href="mailto:soc-admin@becguard.local">
+                {t('login.supportTeam')}
+              </a>
+              .
             </p>
           </div>
         </form>
@@ -195,6 +205,7 @@ function Protected() {
   );
 }
 function Shell() {
+  const { t } = useI18n();
   const { user, logout } = useAuth();
   const [menu, setMenu] = useState(false);
 
@@ -204,46 +215,46 @@ function Shell() {
     user?.role === 'EMPLOYEE'
       ? [
           {
-            title: 'Operaciones',
+            title: t('nav.operations'),
             items: [
-              ['/emails', 'Correos'],
-              ['/alerts', 'Alertas'],
+              ['/emails', t('nav.emails')],
+              ['/alerts', t('nav.alerts')],
             ],
           },
           {
-            title: 'Cuenta',
-            items: [['/account', 'Mi cuenta']],
+            title: t('nav.account'),
+            items: [['/account', t('nav.myAccount')]],
           },
         ]
       : [
           {
-            title: 'Monitoreo',
+            title: t('nav.monitoring'),
             items: [
-              ['/', 'Dashboard'],
-              ['/alerts', 'Alertas'],
-              ['/emails', 'Correos'],
+              ['/', t('nav.dashboard')],
+              ['/alerts', t('nav.alerts')],
+              ['/emails', t('nav.emails')],
             ],
           },
           {
-            title: 'Contexto SOC',
+            title: t('nav.context'),
             items: [
-              ['/executives', 'Ejecutivos'],
-              ['/vendors', 'Proveedores'],
+              ['/executives', t('nav.executives')],
+              ['/vendors', t('nav.vendors')],
             ],
           },
           {
-            title: 'Gestión',
+            title: t('nav.management'),
             items: [
               ...(user?.role === 'ADMIN' || user?.role === 'ANALYST'
-                ? ([['/reports', 'Reportes']] as [string, string][])
+                ? ([['/reports', t('nav.reports')]] as [string, string][])
                 : []),
               ...(user?.role === 'ADMIN'
                 ? ([
-                    ['/audit', 'Auditoría'],
-                    ['/users', 'Usuarios'],
+                    ['/audit', t('nav.audit')],
+                    ['/users', t('nav.users')],
                   ] as [string, string][])
                 : []),
-              ['/account', 'Mi cuenta'],
+              ['/account', t('nav.myAccount')],
             ],
           },
         ];
@@ -263,8 +274,9 @@ function Shell() {
   return (
     <div className="app">
       {user && <LiveUpdates key={user.id} />}
+      <Assistant />
       <a className="skip" href="#content">
-        Saltar al contenido
+        {t('nav.skip')}
       </a>
       <aside className={menu ? 'sidebar expanded' : 'sidebar'}>
         <Link className="brand" to="/">
@@ -279,9 +291,9 @@ function Shell() {
           aria-controls="main-nav"
           onClick={() => setMenu(!menu)}
         >
-          Menú
+          {t('nav.menu')}
         </button>
-        <nav id="main-nav" aria-label="Navegación principal">
+        <nav id="main-nav" aria-label={t('nav.main')}>
           {sections.map((sec) => (
             <div key={sec.title} className="nav-group">
               <span className="nav-group-title">{sec.title}</span>
@@ -302,19 +314,20 @@ function Shell() {
           ))}
         </nav>
         <p className="sidebar-note">
-          Prevención de fraude
+          {t('nav.sidebarNote1')}
           <br />
-          Revisión y trazabilidad
+          {t('nav.sidebarNote2')}
         </p>
       </aside>
       <div className="workspace">
         <header className="topbar">
           <div className="topbar-title">
             <span className="live-dot" aria-hidden="true" />
-            <span>Centro de revisión</span>
+            <span>{t('nav.reviewCenter')}</span>
           </div>
           <div className="topbar-user">
             <NotificationBell />
+            <LocaleToggle />
             <ThemeToggle />
             <div className="user-profile-badge">
               <span className="user-avatar" aria-hidden="true">
@@ -327,7 +340,7 @@ function Shell() {
             </div>
             <button className="secondary logout-button" onClick={logout}>
               <IconLogOut aria-hidden="true" />
-              <span>Cerrar sesión</span>
+              <span>{t('nav.logout')}</span>
             </button>
           </div>
         </header>
@@ -341,42 +354,44 @@ function Shell() {
 export function AppRoutes() {
   const { user } = useAuth();
   return (
-    <ThemeProvider>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route element={<Protected />}>
-          <Route element={<Shell />}>
-            <Route
-              index
-              element={
-                user?.role === 'EMPLOYEE' ? (
-                  <Navigate to="/emails" replace />
-                ) : (
-                  <Dashboard />
-                )
-              }
-            />
-            <Route path="alerts" element={<Alerts />} />
-            <Route path="alerts/:alertId" element={<AlertDetail />} />
-            <Route path="emails" element={<Emails />} />
-            <Route path="emails/:emailId" element={<EmailDetail />} />
-            <Route
-              path="executives"
-              element={<ContextPage key="executives" kind="executives" />}
-            />
-            <Route
-              path="vendors"
-              element={<ContextPage key="vendors" kind="vendors" />}
-            />
-            <Route path="audit" element={<Audit />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="users" element={<Users />} />
-            <Route path="account" element={<Account />} />
+    <LocaleProvider>
+      <ThemeProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<Protected />}>
+            <Route element={<Shell />}>
+              <Route
+                index
+                element={
+                  user?.role === 'EMPLOYEE' ? (
+                    <Navigate to="/emails" replace />
+                  ) : (
+                    <Dashboard />
+                  )
+                }
+              />
+              <Route path="alerts" element={<Alerts />} />
+              <Route path="alerts/:alertId" element={<AlertDetail />} />
+              <Route path="emails" element={<Emails />} />
+              <Route path="emails/:emailId" element={<EmailDetail />} />
+              <Route
+                path="executives"
+                element={<ContextPage key="executives" kind="executives" />}
+              />
+              <Route
+                path="vendors"
+                element={<ContextPage key="vendors" kind="vendors" />}
+              />
+              <Route path="audit" element={<Audit />} />
+              <Route path="reports" element={<Reports />} />
+              <Route path="users" element={<Users />} />
+              <Route path="account" element={<Account />} />
+            </Route>
           </Route>
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </ThemeProvider>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ThemeProvider>
+    </LocaleProvider>
   );
 }
 export function App() {

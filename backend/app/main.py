@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.alerts import router as alerts_router
+from app.api.assistant import router as assistant_router
 from app.api.auth import router as auth_router
 from app.api.automation import router as automation_router
 from app.api.email_analysis import router as analysis_router
@@ -49,6 +50,7 @@ def create_app(
 
     application.include_router(reports_router)
     application.include_router(product_router)
+    application.include_router(assistant_router)
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)

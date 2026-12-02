@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useI18n } from './i18n';
 
 type Theme = 'light' | 'dark';
 
@@ -18,20 +19,23 @@ function readInitialTheme(): Theme {
     : 'light';
 }
 
-type ThemeContextValue = { theme: Theme; toggleTheme: () => void };
+type ThemeContextValue = {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  toggleTheme: () => void;
+};
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(readInitialTheme);
+  const [theme, setThemeState] = useState<Theme>(readInitialTheme);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
 
-  function toggleTheme() {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
+  function setTheme(nextTheme: Theme) {
+    setThemeState(nextTheme);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
     } catch {
@@ -39,21 +43,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  function toggleTheme() {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }
+
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
 }
 
-export function ThemeToggle() {
+export function useTheme() {
   const context = useContext(ThemeContext);
-  if (!context)
-    throw new Error('ThemeToggle must be used inside ThemeProvider');
+  if (!context) throw new Error('useTheme must be used inside ThemeProvider');
+  return context;
+}
 
-  const { theme, toggleTheme } = context;
+export function ThemeToggle() {
+  const { t } = useI18n();
+  const { theme, toggleTheme } = useTheme();
   const darkModeActive = theme === 'dark';
-  const label = darkModeActive ? 'Activar modo claro' : 'Activar modo oscuro';
+  const label = darkModeActive ? t('theme.toLight') : t('theme.toDark');
 
   return (
     <button
@@ -94,7 +105,7 @@ export function ThemeToggle() {
           <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
         </svg>
       )}
-      <span>Modo {darkModeActive ? 'claro' : 'oscuro'}</span>
+      <span>{darkModeActive ? t('theme.light') : t('theme.dark')}</span>
     </button>
   );
 }

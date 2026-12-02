@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { authenticatedDownload, message } from '../api';
 import { useAuth } from '../auth';
 import { ErrorState, PageHeader } from '../components';
+import { useI18n } from '../i18n';
 export function Reports() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -11,7 +13,7 @@ export function Reports() {
   const [notice, setNotice] = useState('');
   const invalid = !!from && !!to && from > to;
   if (user?.role === 'EMPLOYEE')
-    return <ErrorState error="No tienes permisos para descargar reportes." />;
+    return <ErrorState error={t('reports.forbidden')} />;
   async function download(format: 'pdf' | 'xlsx') {
     if (invalid) return;
     setBusy(format);
@@ -24,7 +26,7 @@ export function Reports() {
       await authenticatedDownload(
         `/reports/operational.${format}${params.size ? '?' + params : ''}`,
       );
-      setNotice('Descarga preparada.');
+      setNotice(t('reports.downloaded'));
     } catch (error) {
       setError(message(error));
     } finally {
@@ -34,29 +36,24 @@ export function Reports() {
   return (
     <>
       <PageHeader
-        title="Reporte operativo"
-        description="Exporta actividad operativa de PostgreSQL para seguimiento y auditoría."
+        title={t('reports.title')}
+        description={t('reports.description')}
       />
       <section className="panel reports-panel">
-        <h2>Periodo del reporte</h2>
-        <p>
-          Incluye correos recibidos, análisis y errores, distribución de riesgo,
-          tipos BEC, estados y veredictos, y una lista de alertas. Sin fechas,
-          incluye todos los datos disponibles. No es una evaluación
-          independiente de calidad del detector.
-        </p>
+        <h2>{t('reports.periodTitle')}</h2>
+        <p>{t('reports.periodText')}</p>
         <div className="report-scope" role="note">
-          <strong>Cómo leer el periodo</strong>
+          <strong>{t('reports.howToTitle')}</strong>
           <ul>
-            <li>Los correos se cuentan por fecha de recepción.</li>
-            <li>Los análisis se cuentan por fecha de análisis.</li>
-            <li>Las alertas se cuentan por fecha de creación.</li>
-            <li>Las fechas son inclusivas y se interpretan en UTC.</li>
+            <li>{t('reports.howTo1')}</li>
+            <li>{t('reports.howTo2')}</li>
+            <li>{t('reports.howTo3')}</li>
+            <li>{t('reports.howTo4')}</li>
           </ul>
         </div>
         <div className="filters report-dates">
           <label htmlFor="report-from">
-            Fecha desde
+            {t('reports.from')}
             <input
               id="report-from"
               type="date"
@@ -66,7 +63,7 @@ export function Reports() {
             />
           </label>
           <label htmlFor="report-to">
-            Fecha hasta
+            {t('reports.to')}
             <input
               id="report-to"
               type="date"
@@ -76,15 +73,10 @@ export function Reports() {
             />
           </label>
         </div>
-        <p className="muted">
-          Las tablas muestran cantidad, denominador y porcentaje cuando aplica.
-          Una alerta sin veredicto humano aparece como “Sin decisión”; no se
-          presenta como BEC confirmado. El reporte no incluye cuerpos de correo,
-          referencias bancarias, prompts ni respuestas crudas del proveedor.
-        </p>
+        <p className="muted">{t('reports.note')}</p>
         {invalid && (
           <p role="alert" className="error">
-            La fecha desde debe ser anterior o igual a la fecha hasta.
+            {t('reports.invalid')}
           </p>
         )}
         <div className="actions">
@@ -92,14 +84,18 @@ export function Reports() {
             disabled={!!busy || invalid}
             onClick={() => void download('pdf')}
           >
-            {busy === 'pdf' ? 'Generando PDF…' : 'Descargar PDF'}
+            {busy === 'pdf'
+              ? t('reports.generatingPdf')
+              : t('reports.downloadPdf')}
           </button>
           <button
             className="secondary"
             disabled={!!busy || invalid}
             onClick={() => void download('xlsx')}
           >
-            {busy === 'xlsx' ? 'Generando Excel…' : 'Descargar Excel'}
+            {busy === 'xlsx'
+              ? t('reports.generatingExcel')
+              : t('reports.downloadExcel')}
           </button>
         </div>
         {error && (
@@ -109,7 +105,7 @@ export function Reports() {
         )}
         {(busy || notice) && (
           <p role="status" className="report-feedback">
-            {busy ? 'Preparando el reporte…' : notice}
+            {busy ? t('reports.preparing') : notice}
           </p>
         )}
       </section>
