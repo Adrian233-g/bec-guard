@@ -36,6 +36,7 @@ class Trial(TypedDict):
     folds: list[dict]
     mean_recall: float
     mean_fpr: float
+    negative_strata_mean_fpr: dict[str, float | None]
 
 
 def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]]:
@@ -43,12 +44,14 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
     frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
     triaged = frozen.get("status") == "SINGLE_ANNOTATOR_TRIAGE_FROZEN"
     weakly_labeled = frozen.get("status") == "SINGLE_ANNOTATOR_WEAK_TRAIN_FROZEN"
+    hard_negatives = frozen.get("status") == "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN"
     if (
         frozen.get("status")
         not in {
             "SINGLE_ANNOTATOR_SYNTHETIC_FROZEN",
             "SINGLE_ANNOTATOR_TRIAGE_FROZEN",
             "SINGLE_ANNOTATOR_WEAK_TRAIN_FROZEN",
+            "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN",
         }
         or frozen.get("seed") != SEED
         or frozen.get("source_sha256") != _sha(csv_path)
@@ -69,7 +72,7 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
     weak: dict = {}
     required: set[str] = set()
     weak_train: set[str] = set()
-    if triaged or weakly_labeled:
+    if triaged or weakly_labeled or hard_negatives:
         from research.bec_training.triage_workflow import _split_by_publisher
 
         triage_path = review_dir / "triage_manifest.json"
@@ -112,7 +115,39 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
             # Verify lists after source loading below.
             required = set(weak["review_required"])
             weak_train = set(weak["weak_train_bec"])
-        else:
+        if hard_negatives:
+            from research.bec_training.hard_negative_review import (
+                reviewed_train_prefix,
+                train_queue,
+            )
+
+            plan_path = review_dir / "hard_negative_plan.json"
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            weak_path = review_dir / "weak_train_manifest.json"
+            weak = json.loads(weak_path.read_text(encoding="utf-8"))
+            if (
+                frozen.get("hard_negative_plan_sha256") != _sha(plan_path)
+                or frozen.get("hard_negative_code_sha256")
+                != _sha(Path(__file__).with_name("hard_negative_review.py"))
+                or plan.get("code_sha256")
+                != _sha(Path(__file__).with_name("hard_negative_review.py"))
+                or plan.get("weak_train_manifest_sha256") != _sha(weak_path)
+                or plan.get("triage_manifest_sha256") != _sha(triage_path)
+                or plan.get("packet_sha256") != digest
+                or plan.get("train_review_queue") != train_queue(triage, weak)
+                or frozen.get("annotation_method")
+                != "HUMAN_TRAIN_VALIDATION_TEST_BEC_VS_OTHER_PHISHING"
+            ):
+                raise ValueError("Hard-negative review provenance changed")
+            required = set(plan["human_evaluation_required"])
+            reviewed_train_prefix(plan["train_review_queue"], decisions)
+            if (
+                set(frozen.get("train_reviewed", []))
+                != ((set(plan["train_review_queue"]) & set(decisions)) - required)
+                or frozen.get("evaluation_reviewed") != plan["human_evaluation_required"]
+            ):
+                raise ValueError("Hard-negative train review set changed")
+        if triaged:
             required = set(triage["review_required"])
         if not required <= decisions.keys():
             raise ValueError("Incomplete required human evaluation labels")
@@ -137,9 +172,10 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
         elif (
             case_id in decisions
             and (not weakly_labeled or case_id in required)
-            and decisions[case_id].label == "BEC"
+            and decisions[case_id].label
+            in ({"BEC", "OTHER_PHISHING"} if hard_negatives else {"BEC"})
         ):
-            usable[case_id] = {**item, "label": "BEC"}
+            usable[case_id] = {**item, "label": decisions[case_id].label}
     splits = frozen["splits"]
     if set(frozen["groups"]) != set(usable) or set(splits) != {
         "train",
@@ -147,15 +183,23 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
         "test",
     }:
         raise ValueError("Frozen cohort/splits changed")
-    if triaged or weakly_labeled:
+    if triaged or weakly_labeled or hard_negatives:
         all_selected = {row["case_id"]: source[row["case_id"]] for row in selection["selected"]}
         if weakly_labeled:
             expected_required, expected_weak_train = _plan(triage, all_selected, drafts)
             if required != set(expected_required) or weak_train != set(expected_weak_train):
                 raise ValueError("Frozen weak-training cohorts changed")
+        if frozen.get("cohort_version") == "v4_enriched":
+            from research.bec_training.cohort_extension import split_enriched
+
+            expected_parts = split_enriched(
+                triage["base_publisher_splits"], triage["extension_assignment"]
+            )
+        else:
+            expected_parts = _split_by_publisher(all_selected, triage["groups"])
         if (
             triage["groups"] != _heuristic_groups(all_selected)
-            or triage["publisher_splits"] != _split_by_publisher(all_selected, triage["groups"])
+            or triage["publisher_splits"] != expected_parts
             or frozen["groups"] != {case_id: triage["groups"][case_id] for case_id in usable}
             or splits
             != {
@@ -178,7 +222,8 @@ def load_frozen(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict]
     ):
         raise ValueError("Frozen train/validation/test allocation changed")
     counts = Counter(item["label"] for item in usable.values())
-    if any(frozen["counts"].get(key) != counts[key] for key in ("BEC", "LEGITIMATE")):
+    labels = ("BEC", "OTHER_PHISHING", "LEGITIMATE") if hard_negatives else ("BEC", "LEGITIMATE")
+    if any(frozen["counts"].get(key) != counts[key] for key in labels):
         raise ValueError("Frozen class counts changed")
     return frozen, usable
 
@@ -187,6 +232,22 @@ def _examples(rows: dict[str, dict], ids: list[str]) -> tuple[list[str], list[in
     texts = [f"{rows[case_id]['subject']}\n{rows[case_id]['body']}" for case_id in ids]
     labels = [int(rows[case_id]["label"] == "BEC") for case_id in ids]
     return texts, labels, ids
+
+
+def _negative_strata(rows: dict[str, dict], ids: list[str], predicted: list[int]) -> dict:
+    result = {}
+    for label in ("OTHER_PHISHING", "LEGITIMATE"):
+        values = [
+            pred
+            for case_id, pred in zip(ids, predicted, strict=True)
+            if rows[case_id]["label"] == label
+        ]
+        result[label] = {
+            "n": len(values),
+            "fp": sum(values),
+            "fpr": sum(values) / len(values) if values else None,
+        }
+    return result
 
 
 def _fit(model, texts: list[str], labels: list[int]) -> None:
@@ -208,6 +269,7 @@ def train_v3(csv_path: Path, review_dir: Path, output_dir: Path) -> dict:
     from sklearn.model_selection import StratifiedGroupKFold
 
     frozen, rows = load_frozen(csv_path, review_dir)
+    hard_negatives = frozen["status"] == "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN"
     x, y, train_ids = _examples(rows, frozen["splits"]["train"])
     xv, yv, _ = _examples(rows, frozen["splits"]["validation"])
     groups = [frozen["groups"][case_id] for case_id in train_ids]
@@ -227,7 +289,22 @@ def train_v3(csv_path: Path, review_dir: Path, output_dir: Path) -> dict:
             predictions = [
                 int(p >= 0.5) for p in model.predict_proba([x[i] for i in held_out])[:, 1]
             ]
-            by_fold.append(_counts([y[i] for i in held_out], predictions))
+            metrics = _counts([y[i] for i in held_out], predictions)
+            if hard_negatives:
+                metrics["negative_strata"] = _negative_strata(
+                    rows, [train_ids[i] for i in held_out], predictions
+                )
+            by_fold.append(metrics)
+        stratum_means = (
+            {
+                label: fmean(item["negative_strata"][label]["fpr"] for item in by_fold)
+                if all(item["negative_strata"][label]["fpr"] is not None for item in by_fold)
+                else None
+                for label in ("OTHER_PHISHING", "LEGITIMATE")
+            }
+            if hard_negatives
+            else {}
+        )
         trials.append(
             {
                 "ngram_range": list(ngram),
@@ -236,15 +313,34 @@ def train_v3(csv_path: Path, review_dir: Path, output_dir: Path) -> dict:
                 "folds": by_fold,
                 "mean_recall": fmean(item["recall"] for item in by_fold),
                 "mean_fpr": fmean(item["fpr"] for item in by_fold),
+                "negative_strata_mean_fpr": stratum_means,
             }
         )
-    feasible = [trial for trial in trials if trial["mean_fpr"] <= 0.05]
+    feasible = [
+        trial
+        for trial in trials
+        if trial["mean_fpr"] <= 0.05
+        and (
+            not hard_negatives
+            or all(
+                rate is not None and rate <= 0.05
+                for rate in trial["negative_strata_mean_fpr"].values()
+            )
+        )
+    ]
     candidate = (
         sorted(
             feasible, key=lambda t: (-t["mean_recall"], t["mean_fpr"], t["C"], t["ngram_range"])
         )[0]
         if feasible
-        else None
+        else (
+            sorted(
+                trials,
+                key=lambda t: (-t["mean_recall"], t["mean_fpr"], t["C"], t["ngram_range"]),
+            )[0]
+            if hard_negatives
+            else None
+        )
     )
     report = {
         "status": "SINGLE_ANNOTATOR_SYNTHETIC_TRAINED_TEST_SEALED",
@@ -281,11 +377,38 @@ def train_v3(csv_path: Path, review_dir: Path, output_dir: Path) -> dict:
         str(threshold): _counts(yv, [int(value >= threshold) for value in scores])
         for threshold in THRESHOLDS
     }
+    if hard_negatives:
+        for threshold in THRESHOLDS:
+            choices[str(threshold)]["negative_strata"] = _negative_strata(
+                rows,
+                frozen["splits"]["validation"],
+                [int(value >= threshold) for value in scores],
+            )
     valid = [
-        t for t in THRESHOLDS if choices[str(t)]["fpr"] <= 0.05 and choices[str(t)]["recall"] >= 0.6
+        t
+        for t in THRESHOLDS
+        if choices[str(t)]["fpr"] <= 0.05
+        and choices[str(t)]["recall"] >= 0.6
+        and (
+            not hard_negatives
+            or all(
+                item["fpr"] is not None and item["fpr"] <= 0.05
+                for item in choices[str(t)]["negative_strata"].values()
+            )
+        )
     ]
-    threshold = min(valid, key=lambda t: (-choices[str(t)]["recall"], t)) if valid else None
+    threshold = (
+        min(valid, key=lambda t: (-choices[str(t)]["recall"], t))
+        if valid and feasible
+        else (0.5 if hard_negatives else None)
+    )
     report["validation"] = choices
+    if hard_negatives:
+        report["selection_status"] = (
+            "VALIDATION_TARGET_MET"
+            if valid and feasible
+            else "VALIDATION_TARGET_FAILED_FIXED_FALLBACK"
+        )
     report["selected"] = {
         "ngram_range": candidate["ngram_range"],
         "C": candidate["C"],
@@ -405,8 +528,27 @@ def evaluate_test_once(
         "real_world_validity": "NOT_ESTABLISHED",
         "assist_eligible": False,
     }
+    if frozen["status"] == "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN":
+        strata = _negative_strata(rows, ids, predicted)
+        result["negative_strata"] = strata
+        result["validation_selection_status"] = report["selection_status"]
+        intervals = {}
+        for label in strata:
+            indexes = [
+                i for i, case_id in enumerate(ids) if rows[case_id]["label"] in {"BEC", label}
+            ]
+            intervals[label] = _group_intervals(
+                [y[i] for i in indexes],
+                [predicted[i] for i in indexes],
+                [test_groups[i] for i in indexes],
+            )
+        result["group_bootstrap_by_stratum"] = intervals
     confusion = result["confusion"]
     result["objective_met"] = confusion["recall"] >= 0.6 and confusion["fpr"] <= 0.05
+    if frozen["status"] == "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN":
+        result["objective_met"] = result["objective_met"] and all(
+            item["fpr"] <= 0.05 for item in strata.values()
+        )
     _exclusive(output, (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode())
     return result
 

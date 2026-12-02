@@ -40,11 +40,17 @@ def _inputs(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, dict], st
     selection, rows, digest = _selected_source(csv_path, review_dir)
     triage_path = review_dir / "triage_manifest.json"
     triage = json.loads(triage_path.read_text(encoding="utf-8"))
+    if triage.get("cohort_version") == "v4_enriched":
+        from research.bec_training import cohort_extension
+
+        triage_code = _sha(Path(cohort_extension.__file__))
+    else:
+        triage_code = _sha(Path(__file__).with_name("triage_workflow.py"))
     if (
         triage.get("status") != "TRIAGE_REVIEW_PENDING"
         or triage.get("source_sha256") != selection["source_sha256"]
         or triage.get("packet_sha256") != digest
-        or triage.get("code_sha256") != _sha(Path(__file__).with_name("triage_workflow.py"))
+        or triage.get("code_sha256") != triage_code
         or triage.get("rules_code_sha256") != _sha(Path(__file__).with_name("triage_rules.py"))
     ):
         raise ValueError("Pinned triage has changed")
@@ -95,6 +101,8 @@ def prepare_weak(csv_path: Path, review_dir: Path) -> dict:
 
 
 def freeze_weak(csv_path: Path, review_dir: Path) -> dict:
+    if (review_dir / "hard_negative_plan.json").exists():
+        raise ValueError("Use hard_negative_review freeze for the amended BEC-vs-phishing study")
     triage, rows, digest, drafts = _inputs(csv_path, review_dir)
     manifest_path = review_dir / "weak_train_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

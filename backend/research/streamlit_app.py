@@ -60,6 +60,41 @@ def go_to_data() -> None:
     st.session_state["vista"] = "Datos"
 
 
+def go_to_train() -> None:
+    st.session_state["vista"] = "Entrenamiento"
+
+
+def go_to_compare() -> None:
+    st.session_state["vista"] = "Comparación"
+
+
+def go_to_report() -> None:
+    st.session_state["vista"] = "Informe"
+
+
+def load_demo_fixture() -> None:
+    sample = demo_cases()
+    st.session_state["cases"] = sample
+    st.session_state["manifest"] = split_manifest(None, sample)
+    st.session_state["use"] = CorpusUse()
+    context_bytes = (Path(__file__).resolve().parents[2] / "datasets" / "context.json").read_bytes()
+    context, context_sha = load_context_bytes(context_bytes, use=CorpusUse())
+    st.session_state["context"] = context
+    st.session_state["manifest"]["context_sha256"] = context_sha
+    st.session_state["training"] = st.session_state["comparison"] = None
+    st.session_state["training_model_bytes"] = None
+    st.session_state["comparison_raw"] = None
+
+
+def start_demo_flow() -> None:
+    try:
+        load_demo_fixture()
+    except ResearchDataError:
+        st.session_state["vista"] = "Datos"
+        return
+    st.session_state["vista"] = "Entrenamiento"
+
+
 cases = st.session_state["cases"]
 manifest = st.session_state["manifest"]
 use = st.session_state["use"]
@@ -71,17 +106,25 @@ with st.sidebar:
         "Secciones",
         [
             "Resumen",
-            "Metodología",
             "Datos",
             "Entrenamiento",
             "Comparación",
+            "Informe",
+            "Metodología",
             "Estadística",
             "Transferencia",
-            "Informe",
         ],
+        format_func=lambda name: {
+            "Resumen": "Inicio",
+            "Datos": "1 · Datos",
+            "Entrenamiento": "2 · Entrenamiento",
+            "Comparación": "3 · Comparación",
+            "Informe": "4 · Informe",
+        }.get(name, name),
         key="vista",
         label_visibility="collapsed",
     )
+    st.caption("Ruta de demostración: Datos → Entrenamiento → Comparación → Informe")
     st.space("medium")
     st.caption("AVANCE DEL EXPERIMENTO")
     completed = sum(
@@ -125,18 +168,19 @@ if section == "Resumen":
         st.caption("Reglas, ablaciones, cobertura y alertas en el mismo conjunto.")
     st.space("small")
     with st.container(border=True):
-        st.subheader("Empieza con un caso controlado", icon=":material/play_circle:")
+        st.subheader("Demostración en un clic", icon=":material/play_circle:")
         st.markdown(
-            "Carga los mensajes ficticios incorporados para conocer el flujo sin preparar archivos "
-            "ni conectar servicios externos."
+            "Carga los mensajes ficticios incorporados y abre el entrenamiento. "
+            "Sin archivos, sin configuración y sin conexión a proveedores."
         )
         st.button(
-            "Ir a datos",
+            "Cargar ejemplo y entrenar",
             icon=":material/arrow_forward:",
             type="primary",
             key="start_demo",
-            on_click=go_to_data,
+            on_click=start_demo_flow,
         )
+        st.caption("Después: comparar detectores y descargar el informe.")
     st.caption(
         "Los fixtures comprueban el software; los resultados científicos requieren un corpus "
         "nuevo, etiquetado y autorizado."
@@ -328,19 +372,7 @@ elif section == "Datos":
                 disabled=kind != "Ficticio" or role != "Entrenamiento",
             ):
                 try:
-                    sample = demo_cases()
-                    st.session_state["cases"] = sample
-                    st.session_state["manifest"] = split_manifest(None, sample)
-                    st.session_state["use"] = CorpusUse()
-                    context_bytes = (
-                        Path(__file__).resolve().parents[2] / "datasets" / "context.json"
-                    ).read_bytes()
-                    context, context_sha = load_context_bytes(context_bytes, use=CorpusUse())
-                    st.session_state["context"] = context
-                    st.session_state["manifest"]["context_sha256"] = context_sha
-                    st.session_state["training"] = st.session_state["comparison"] = None
-                    st.session_state["training_model_bytes"] = None
-                    st.session_state["comparison_raw"] = None
+                    load_demo_fixture()
                     st.success("Ejemplo cargado: fixture ficticio, sin resultados científicos.")
                 except ResearchDataError:
                     st.error("No se pudo construir el fixture artificial.")
@@ -446,6 +478,8 @@ elif section == "Datos":
             st.code(f"dataset_sha256 = {st.session_state['manifest']['dataset_sha256']}")
             if st.session_state["manifest"].get("context_sha256"):
                 st.code(f"context_sha256 = {st.session_state['manifest']['context_sha256']}")
+        st.divider()
+        st.button("Continuar: entrenar →", key="go_train", type="primary", on_click=go_to_train)
 
 elif section == "Entrenamiento":
     st.header("Entrenar un candidato", icon=":material/model_training:")
@@ -521,6 +555,17 @@ elif section == "Entrenamiento":
                 st.error("No hay grupos o clases suficientes para una CV válida.")
     if not cases:
         st.info("Carga un corpus o el ejemplo local en Datos para activar el entrenamiento.")
+        if st.button(
+            "Cargar ejemplo local y continuar",
+            key="demo_from_training",
+            icon=":material/data_object:",
+            type="primary",
+        ):
+            try:
+                load_demo_fixture()
+                st.rerun()
+            except ResearchDataError:
+                st.error("No se pudo construir el fixture artificial.")
     trained = st.session_state["training"]
     if trained:
         st.subheader("Resultado de la ejecución", icon=":material/query_stats:")
@@ -602,6 +647,13 @@ elif section == "Entrenamiento":
                 "El reporte incluye el SHA-256 del modelo descargado. Un fixture no puede "
                 "activar assist en el programa funcional."
             )
+        st.divider()
+        st.button(
+            "Continuar: comparar detectores →",
+            key="go_compare",
+            type="primary",
+            on_click=go_to_compare,
+        )
 
 elif section == "Comparación":
     st.header("Comparar detectores", icon=":material/compare_arrows:")
@@ -731,6 +783,10 @@ elif section == "Comparación":
             st.dataframe(rows, hide_index=True, alt="Comparación de alertas y cobertura C1 a C7")
         if report["conditions"]["C4"]["status"] == "NOT_RUN":
             st.caption("C4 requiere un cache adicional generado sin contexto.")
+        st.divider()
+        st.button(
+            "Continuar: ver informe →", key="go_report", type="primary", on_click=go_to_report
+        )
 
 elif section == "Estadística":
     st.header("Estadística del experimento", icon=":material/query_stats:")
@@ -1063,6 +1119,7 @@ elif section == "Informe":
         with st.container(border=True):
             st.subheader("Aún no hay informe", icon=":material/pending_actions:")
             st.markdown("Carga un corpus y ejecuta una comparación para preparar la exportación.")
+            st.button("Ir a datos", key="go_data_from_report", on_click=go_to_data)
     else:
         if report["status"] == "TECHNICAL_FIXTURE_ONLY":
             st.warning("Este informe usa fixtures y no permite inferir eficacia real.")

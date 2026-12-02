@@ -77,6 +77,10 @@ def _selected_source(csv_path: Path, review_dir: Path) -> tuple[dict, dict[str, 
     source = read_source(csv_path)
     selection_path = review_dir / "selection_manifest.json"
     selection = json.loads(selection_path.read_text(encoding="utf-8"))
+    if selection.get("status") == "SINGLE_ANNOTATOR_SYNTHETIC_ENRICHED_PENDING":
+        from research.bec_training import cohort_extension
+
+        return cohort_extension.reconstruct(csv_path, review_dir)
     packet, digest = load_packet(review_dir / "blind_packet.jsonl")
     if (
         selection.get("status") != "SINGLE_ANNOTATOR_SYNTHETIC_PENDING"

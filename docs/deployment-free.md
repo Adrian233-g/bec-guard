@@ -59,6 +59,12 @@ Los datos reales del equipo no se migran al servicio público.
    Las sesiones y archivos temporales del hosting gratuito no son almacenamiento
    persistente para anotaciones ni para un modelo entrenado.
 
+La revisión ciega y el entrenamiento de la cohorte v4 tienen otra interfaz,
+`backend/research/single_review_app.py`, y scripts en
+`backend/research/bec_training/`. Ese flujo requiere paquetes y anotaciones
+privados en `artifacts/research/`; no se publica con el demo de Streamlit ni
+se ejecuta al pulsar «Cargar ejemplo y entrenar».
+
 La [configuración de dependencias](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies)
 y la [publicación](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 requieren una cuenta de Streamlit conectada a GitHub. Las URLs definitivas solo

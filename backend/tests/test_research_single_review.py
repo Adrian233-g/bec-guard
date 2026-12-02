@@ -171,3 +171,85 @@ def test_single_reviewer_app_saves_a_blind_bec_decision(tmp_path):
     )
     assert decisions["K000001"].label == "BEC"
     assert decisions["K000001"].reviewer_id == "ADRIAN"
+
+
+def test_review_app_can_skip_save_with_reason_and_return_to_pending(tmp_path):
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    cases = [
+        ("K000001", "Personal delivery", "Please follow [URL] about your parcel."),
+        ("K000002", "Personal account", "Please confirm your personal account via [URL]."),
+    ]
+    packet = b"".join(
+        (
+            json.dumps(
+                {
+                    "case_id": case_id,
+                    "subject": subject,
+                    "body": body,
+                    "content_sha256": hashlib.sha256(
+                        single_review._text_key(f"{subject}\n{body}").encode()
+                    ).hexdigest(),
+                }
+            )
+            + "\n"
+        ).encode()
+        for case_id, subject, body in cases
+    )
+    digest = hashlib.sha256(packet).hexdigest()
+    (tmp_path / "blind_packet.jsonl").write_bytes(packet)
+    (tmp_path / "selection_manifest.json").write_text(
+        json.dumps({"status": "SINGLE_ANNOTATOR_SYNTHETIC_PENDING", "packet_sha256": digest}),
+        encoding="utf-8",
+    )
+    (tmp_path / "triage_manifest.json").write_text(
+        json.dumps(
+            {
+                "status": "TRIAGE_REVIEW_PENDING",
+                "packet_sha256": digest,
+                "review_required": [case_id for case_id, _, _ in cases],
+                "publisher_splits": {
+                    "train": [],
+                    "validation": [],
+                    "test": [case_id for case_id, _, _ in cases],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "weak_train_manifest.json").write_text(
+        json.dumps(
+            {
+                "status": "WEAK_TRAIN_HUMAN_EVAL_PENDING",
+                "packet_sha256": digest,
+                "triage_manifest_sha256": hashlib.sha256(
+                    (tmp_path / "triage_manifest.json").read_bytes()
+                ).hexdigest(),
+                "review_required": [case_id for case_id, _, _ in cases],
+            }
+        ),
+        encoding="utf-8",
+    )
+    entry = Path(__file__).resolve().parents[1] / "research" / "single_review_app.py"
+    app = AppTest.from_file(str(entry), default_timeout=30).run()
+    app.get_by_key("review_dir").set_value(str(tmp_path)).run()
+    app.button(key="load_packet").click().run()
+    first = app.session_state["active_case_id"]
+    assert first in {"K000001", "K000002"}
+    app.button(key="next_case").click().run()
+    second = app.session_state["active_case_id"]
+    assert second != first
+    assert not (tmp_path / "single_annotations.jsonl").exists()
+    app.get_by_key(f"label_{second}").set_value("Otro phishing (no BEC)").run()
+    app.get_by_key(f"reason_{second}_OTHER_PHISHING").set_value(
+        "Mensaje genérico de phishing sin suplantación de directivo o proveedor."
+    ).run()
+    app.button(key="save_review").click().run()
+    assert not app.exception
+    assert app.session_state["active_case_id"] == first
+    saved = single_review.load_decisions(
+        tmp_path / "single_annotations.jsonl", packet_sha256=digest
+    )
+    assert saved[second].label == "OTHER_PHISHING"
+    assert len(saved) == 1

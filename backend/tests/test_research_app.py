@@ -136,3 +136,13 @@ def test_statistics_view_prepares_hypothetical_demo():
     assert raw["semantic_source"] == "HYPOTHETICAL"
     assert len(raw["C1"]) == 300
     assert at.session_state["comparison"]["status"] == "TECHNICAL_FIXTURE_ONLY"
+
+
+def test_one_click_demo_opens_training_ready():
+    entry = Path(__file__).resolve().parents[1] / "research" / "streamlit_app.py"
+    at = AppTest.from_file(str(entry), default_timeout=30).run()
+    at.button(key="start_demo").click().run()
+    assert not at.exception
+    assert at.session_state["vista"] == "Entrenamiento"
+    assert at.session_state["manifest"]["status"] == "TECHNICAL_FIXTURE_ONLY"
+    assert at.session_state["context"] is not None

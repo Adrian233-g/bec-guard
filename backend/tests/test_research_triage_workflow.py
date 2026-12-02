@@ -8,6 +8,7 @@ import pytest
 
 from research.bec_training import (
     ai_drafts,
+    hard_negative_review,
     single_review,
     single_review_training,
     triage_workflow,
@@ -22,10 +23,10 @@ def _letters(number: int) -> str:
     return "".join(letters[(number // (26**power)) % 26] for power in (2, 1, 0))
 
 
-def _source() -> dict[str, dict]:
+def _source(bec_count: int = 300) -> dict[str, dict]:
     result = {}
     for index in range(3000):
-        subtype = "BEC" if index < 300 else ("PHISHING" if index < 2000 else "LEGITIMATE")
+        subtype = "BEC" if index < bec_count else ("PHISHING" if index < 2000 else "LEGITIMATE")
         subject = f"{subtype} {_letters(index)}"
         extra = " ".join(_letters((index * 17 + offset * 31) % 17576) for offset in range(8))
         body = {
@@ -186,6 +187,88 @@ def test_weak_training_uses_rule_only_in_train_and_human_truth_in_test(tmp_path,
     )
     assert result["annotation_method"] == "WEAK_RULE_TRAIN_BEC_HUMAN_VALIDATION_TEST"
     assert result["test_count"] == sum(result["confusion"][key] for key in ("tp", "fp", "tn", "fn"))
+    with pytest.raises(FileExistsError):
+        single_review_training.evaluate_test_once(
+            csv_path, directory, tmp_path / "model", tmp_path / "locks", tmp_path / "again.json"
+        )
+
+
+def test_hard_negative_study_keeps_other_phishing_and_opens_test_once(tmp_path, monkeypatch):
+    source = _source(bec_count=160)
+    for module in (single_review, triage_workflow, single_review_training):
+        monkeypatch.setattr(module, "read_source", lambda _path: source)
+    csv_path = tmp_path / "source.csv"
+    csv_path.write_text("toy source", encoding="utf-8")
+    directory = tmp_path / "review"
+    single_review.prepare_packet(csv_path, directory, n_phish=2000)
+    triage_workflow.prepare_triage(csv_path, directory)
+    ai_drafts.build_drafts(directory, directory / "ai_drafts.json")
+    weak_supervision.prepare_weak(csv_path, directory)
+    triage = json.loads((directory / "triage_manifest.json").read_text(encoding="utf-8"))
+    selection = json.loads((directory / "selection_manifest.json").read_text(encoding="utf-8"))
+    digest = single_review.load_packet(directory / "blind_packet.jsonl")[1]
+    drafts = ai_drafts.load_drafts(
+        directory,
+        packet_sha256=digest,
+        triage_sha256=hard_negative_review._sha(directory / "triage_manifest.json"),
+    )
+    monkeypatch.setattr(
+        hard_negative_review,
+        "_inputs",
+        lambda _csv, _directory: (
+            triage,
+            {row["case_id"]: source[row["case_id"]] for row in selection["selected"]},
+            digest,
+            drafts,
+        ),
+    )
+    plan_summary = hard_negative_review.prepare(csv_path, directory)
+    assert plan_summary["train_initial"] == 200
+    plan = json.loads((directory / "hard_negative_plan.json").read_text(encoding="utf-8"))
+    weak = json.loads((directory / "weak_train_manifest.json").read_text(encoding="utf-8"))
+    assert set(plan["train_review_queue"][:200]) & set(weak["review_required"]) == set()
+    with pytest.raises(ValueError, match="amended"):
+        weak_supervision.freeze_weak(csv_path, directory)
+    with pytest.raises(ValueError, match="human evaluation labels"):
+        hard_negative_review.freeze(csv_path, directory)
+
+    packet, packet_hash = single_review.load_packet(directory / "blind_packet.jsonl")
+    by_id = {row["case_id"]: row for row in packet}
+    required = [*plan["human_evaluation_required"], *plan["train_review_queue"][:200]]
+    decisions = [
+        Decision(
+            reviewer_id="ADRIAN",
+            packet_sha256=packet_hash,
+            case_id=case_id,
+            content_sha256=by_id[case_id]["content_sha256"],
+            label="BEC" if int(case_id[1:]) <= 160 else "OTHER_PHISHING",
+            bec_type="BANK_ACCOUNT_CHANGE" if int(case_id[1:]) <= 160 else None,
+            rationale="Controlled BEC" if int(case_id[1:]) <= 160 else "Controlled phishing",
+            reviewed_at=datetime.now(UTC),
+        )
+        for case_id in required
+    ]
+    (directory / "single_annotations.jsonl").write_text(
+        "".join(item.model_dump_json() + "\n" for item in decisions), encoding="utf-8"
+    )
+    frozen = hard_negative_review.freeze(csv_path, directory)
+    assert frozen["status"] == "SINGLE_ANNOTATOR_HARD_NEGATIVES_FROZEN"
+    assert frozen["counts"]["OTHER_PHISHING"] >= 200
+    monkeypatch.setattr(single_review_training, "THRESHOLDS", (0.99999,))
+    report = single_review_training.train_v3(csv_path, directory, tmp_path / "model")
+    assert report["test_status"] == "SEALED_NOT_EVALUATED"
+    assert "negative_strata" in report["validation"]["0.99999"]
+    assert report["selected"]["threshold"] == 0.5
+    assert report["selection_status"] == "VALIDATION_TARGET_FAILED_FIXED_FALLBACK"
+    result = single_review_training.evaluate_test_once(
+        csv_path, directory, tmp_path / "model", tmp_path / "locks", tmp_path / "test.json"
+    )
+    assert result["negative_strata"]["OTHER_PHISHING"]["n"] >= 100
+    assert result["negative_strata"]["LEGITIMATE"]["n"] >= 100
+    assert result["validation_selection_status"] in {
+        "VALIDATION_TARGET_MET",
+        "VALIDATION_TARGET_FAILED_FIXED_FALLBACK",
+    }
     with pytest.raises(FileExistsError):
         single_review_training.evaluate_test_once(
             csv_path, directory, tmp_path / "model", tmp_path / "locks", tmp_path / "again.json"
