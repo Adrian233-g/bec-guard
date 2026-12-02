@@ -42,10 +42,20 @@ describe('session', () => {
     expect(sessionStorage.getItem(tokenKey)).toBe('test-token');
     expect(localStorage.length).toBe(0);
     expect(document.body.textContent).not.toContain('test-token');
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/activity/visit',
+        expect.objectContaining({ body: JSON.stringify({ route: '/alerts' }) }),
+      ),
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'Cerrar sesión' }),
     );
     expect(sessionStorage.getItem(tokenKey)).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/auth/logout',
+      expect.objectContaining({ method: 'POST', keepalive: true }),
+    );
   });
   it.each(['ADMIN', 'ANALYST', 'EMPLOYEE'])(
     'navigation reflects %s',

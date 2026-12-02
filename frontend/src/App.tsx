@@ -25,6 +25,7 @@ import { ErrorState, LoadingState, label } from './components';
 import { NotificationBell } from './NotificationBell';
 import { LiveUpdates } from './LiveUpdates';
 import { Assistant } from './Assistant';
+import { UsageAudit } from './UsageAudit';
 import { ThemeProvider, ThemeToggle } from './theme';
 import { LocaleProvider, LocaleToggle, useI18n } from './i18n';
 import {
@@ -274,6 +275,7 @@ function Shell() {
   return (
     <div className="app">
       {user && <LiveUpdates key={user.id} />}
+      <UsageAudit />
       <Assistant />
       <a className="skip" href="#content">
         {t('nav.skip')}

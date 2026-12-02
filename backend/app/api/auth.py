@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_auth_settings, get_current_user
@@ -52,3 +52,19 @@ def login(
 @router.get("/me", response_model=CurrentUserResponse)
 def me(user: Annotated[User, Depends(get_current_user)]) -> CurrentUserResponse:
     return CurrentUserResponse.model_validate(user)
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    request: Request,
+) -> Response:
+    record_security_event(
+        session,
+        AuditAction.LOGOUT,
+        actor=user,
+        peer=request.client.host if request.client else None,
+    )
+    session.commit()
+    return Response(status_code=204)

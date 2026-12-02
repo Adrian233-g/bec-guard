@@ -1,18 +1,43 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
-from app.api.dependencies import require_roles
+from app.api.dependencies import get_current_user, require_roles
 from app.api.emails import Database
 from app.models import AuditLog, BECAlert, Role, User
 from app.schemas.product import AuditResponse, DashboardSummary
+from app.services.audit import AUDITED_PAGES, record_page_view
 from app.services.operational_summary import operational_summary
 
 router = APIRouter(prefix="/api", tags=["Product"])
 AuditReader = Annotated[User, Depends(require_roles(Role.ADMIN))]
 DashboardReader = Annotated[User, Depends(require_roles(Role.ADMIN, Role.ANALYST))]
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+class PageVisit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    route: str
+
+
+@router.post("/activity/visit", status_code=204)
+def record_visit(
+    payload: PageVisit, session: Database, actor: CurrentUser, request: Request
+) -> Response:
+    if payload.route not in AUDITED_PAGES:
+        raise HTTPException(422, "Unknown page")
+    record_page_view(
+        session,
+        actor=actor,
+        route=payload.route,
+        peer=request.client.host if request.client else None,
+    )
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.get("/dashboard/summary", response_model=DashboardSummary)

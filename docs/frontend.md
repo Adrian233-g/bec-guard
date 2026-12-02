@@ -59,6 +59,14 @@ confirmación explícita. Los errores 429/503 se presentan en el panel. El dicta
 depende de SpeechRecognition del navegador y el audio de speechSynthesis; ambos son
 opcionales. Consulta [contrato y configuración del asistente](assistant.md).
 
+La bitácora ADMIN registra el inicio de sesión, el cierre de sesión, las
+operaciones y la sección visitada. Las visitas guardan solo una ruta permitida
+o la plantilla de una página de detalle (por ejemplo `/alerts/:alertId`), sin
+identificadores, parámetros de búsqueda ni contenido de correo.
+`POST /api/activity/visit` y `POST /api/auth/logout` requieren JWT y responden 204.
+El cierre de sesión local no espera a la petición de auditoría; no revoca el JWT
+anterior, que expira según la configuración del backend.
+
 Las tablas de consulta muestran 25 filas por página y habilitan Siguiente cuando
 reciben una página completa; sin consulta de total
 extra, la página posterior puede estar vacía. Todas las vistas incluyen loading,

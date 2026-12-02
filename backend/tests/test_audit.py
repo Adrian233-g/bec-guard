@@ -94,3 +94,33 @@ def test_database_rejects_audit_mutations(db_session, operation):
 def test_arbitrary_audit_metadata_is_rejected(db_session):
     with pytest.raises(ValueError, match="predefined"):
         record_security_event(db_session, AuditAction.LOGIN_FAILED, reason="password: sensitive")
+
+
+def test_section_views_and_logout_are_audited_without_raw_paths(
+    api_client, account, db_session, auth_settings
+):
+    from app.core.tokens import create_access_token
+
+    token = create_access_token(account.id, auth_settings)
+    headers = {"Authorization": f"Bearer {token}"}
+    assert (
+        api_client.post(
+            "/api/activity/visit", json={"route": "/alerts/:alertId"}, headers=headers
+        ).status_code
+        == 204
+    )
+    assert (
+        api_client.post(
+            "/api/activity/visit", json={"route": "/emails/private-id"}, headers=headers
+        ).status_code
+        == 422
+    )
+    assert api_client.post("/api/auth/logout", headers=headers).status_code == 204
+
+    page, logout = events(db_session)
+    assert page.action == AuditAction.PAGE_VIEW
+    assert page.details == {"route": "/alerts/:alertId"}
+    assert page.actor_user_id == account.id
+    assert logout.action == AuditAction.LOGOUT
+    assert logout.actor_user_id == account.id
+    assert len(events(db_session)) == 2

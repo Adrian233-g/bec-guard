@@ -10,7 +10,8 @@ ExecutiveContact, Vendor, Email, EmailAnalysis y BECAlert; autenticación Argon2
 contexto organizacional, ingestión y análisis BEC híbrido con RBAC y auditoría
 atómica, parser MIME y dataset sintético.
 La aplicación React permite login, dashboard, cola, evidencia, revisión humana,
-correos, contexto y auditoría por rol.
+correos, contexto y auditoría por rol, con interfaz en español e inglés y un
+asistente de comandos para usuarios autenticados.
 Se ingieren, consultan y analizan correos; HIGH/CRITICAL crean alertas OPEN.
 n8n dispone de un workflow común con entrada por webhook e IMAP para Gmail; IMAP requiere una credencial en n8n.
 La evaluación académica del holdout quedó separada y congelada antes de una única
@@ -57,8 +58,12 @@ Documentación:
 - [Motor BEC, reglas, LangChain, scoring y ERROR/retry](docs/bec-analysis.md)
 - [Alertas, API de automatización y orquestación](docs/alerts-and-orchestration.md)
 - [Frontend, sesión y revisión humana](docs/frontend.md)
+- [Despliegue de demostración gratuito: aplicación y laboratorio](docs/deployment-free.md)
+- [Asistente: contrato, configuración y uso](docs/assistant.md)
 - [Seed opcional para probar análisis con correos ficticios](docs/demo.md)
 - [Evaluación formal y resultado congelado](docs/evaluation.md)
+- [Decisión científica, búsqueda de datos BEC públicos y vacíos del artículo](docs/research/DECISION_ENFOQUE_CIENTIFICO.md)
+- [Plan de trabajo: estudio BEC con etiquetas humanas y robustez adversarial](docs/research/PLAN_TRABAJO_ESTUDIO_BEC.md)
 - [Laboratorio experimental de entrenamiento con Streamlit](docs/research/GUIA_LABORATORIO.md)
 - [Generación del corpus sintético candidato V1](docs/research/CORPUS_SINTETICO_V1.md)
 - [Conexión optativa del clasificador entrenado al análisis principal](docs/research/INTEGRACION_MODELO.md)
@@ -115,6 +120,8 @@ hasta que se solicite un análisis semántico.
 | LLM_PROVIDER / LLM_MODEL | openai, google (alias gemini) o groq; modelo con JSON Schema nativo. |
 | LLM_TIMEOUT_SECONDS | Timeout del proveedor, default 30 segundos (1–120). |
 | OPENAI_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY | Solo se usa la del proveedor seleccionado; nunca se envían al frontend. |
+| ASSISTANT_ENABLED / ASSISTANT_PROVIDER / ASSISTANT_MODEL | Habilita el asistente y define su proveedor (`google` o `groq`) y modelo, independientemente de `LLM_PROVIDER`/`LLM_MODEL`. Requiere GOOGLE_API_KEY o GROQ_API_KEY según el proveedor. |
+| ASSISTANT_TIMEOUT_SECONDS / ASSISTANT_MAX_INPUT_CHARS / ASSISTANT_RATE_LIMIT_PER_MINUTE | Límites del asistente, configurables en el backend. |
 
 No ejecutes `source .env`: Compose y Pydantic leen el archivo directamente.
 Para contraseñas con caracteres especiales, utiliza comillas simples en `.env`.
@@ -171,6 +178,10 @@ Las dos primeras peticiones deben responder:
 ```
 
 Abre React: debe aparecer el login o el dashboard si la sesión sigue vigente.
+El selector de idioma está en login y en la barra superior; el botón flotante del
+asistente aparece tras iniciar sesión. Puedes probar «modo oscuro», «cambia a inglés»
+o «abre alertas»; la voz requiere soporte de reconocimiento del navegador y permiso
+de micrófono. [Detalles y solución de problemas](docs/assistant.md).
 El chequeo `/health` comprueba también PostgreSQL. Vite reenvía `/health` y `/api`
 al backend (`http://backend:8000` dentro de Compose); no necesita CORS.
 

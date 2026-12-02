@@ -1,9 +1,12 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.alerts import router as alerts_router
@@ -61,6 +64,19 @@ def create_app(
     application.include_router(alerts_router)
     application.include_router(notifications_router)
     application.include_router(automation_router)
+    frontend_dir = os.environ.get("FRONTEND_DIST_DIR")
+    if frontend_dir:
+        dist = Path(frontend_dir)
+        if not (dist / "index.html").is_file():
+            raise RuntimeError("Frontend build is missing")
+        application.mount("/assets", StaticFiles(directory=dist / "assets"), name="frontend-assets")
+
+        @application.get("/{path:path}", include_in_schema=False)
+        def frontend(path: str) -> FileResponse:
+            if path.startswith("api/") or path in {"health", "docs", "redoc", "openapi.json"}:
+                raise HTTPException(404)
+            return FileResponse(dist / "index.html")
+
     return application
 
 

@@ -137,6 +137,8 @@ export const AUDIT_ACTIONS = [
   'LOGIN_SUCCEEDED',
   'LOGIN_FAILED',
   'LOGIN_INACTIVE',
+  'LOGOUT',
+  'PAGE_VIEW',
   'RBAC_DENIED',
   'EMAIL_INGESTED',
   'EMAIL_ANALYZED',
@@ -169,6 +171,7 @@ export const AUDIT_RESOURCES = [
   'vendor',
   'mailbox',
   'assistant',
+  'page',
 ] as const;
 
 export function auditActionLabel(locale: Locale, value: string): string {

@@ -474,6 +474,8 @@ export const es = {
   'audit.actions.LOGIN_SUCCEEDED': 'Inicio de sesión exitoso',
   'audit.actions.LOGIN_FAILED': 'Inicio de sesión fallido',
   'audit.actions.LOGIN_INACTIVE': 'Inicio de sesión de usuario inactivo',
+  'audit.actions.LOGOUT': 'Cierre de sesión',
+  'audit.actions.PAGE_VIEW': 'Vista de sección',
   'audit.actions.RBAC_DENIED': 'Acceso denegado por permisos',
   'audit.actions.EMAIL_INGESTED': 'Correo recibido',
   'audit.actions.EMAIL_ANALYZED': 'Correo analizado',
@@ -504,6 +506,7 @@ export const es = {
   'audit.resources.vendor': 'Proveedor',
   'audit.resources.mailbox': 'Buzón',
   'audit.resources.assistant': 'Asistente',
+  'audit.resources.page': 'Sección',
 
   'reports.forbidden': 'No tienes permisos para descargar reportes.',
   'reports.title': 'Reporte operativo',

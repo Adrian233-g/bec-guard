@@ -65,6 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError('');
   }
   function logout() {
+    const token = sessionStorage.getItem(tokenKey);
+    if (token)
+      void fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }).catch(() => {
+        // Local logout succeeds even when the audit request cannot be delivered.
+      });
     sessionStorage.removeItem(tokenKey);
     setUser(null);
     setError('');

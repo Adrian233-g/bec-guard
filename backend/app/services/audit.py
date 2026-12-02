@@ -15,6 +15,8 @@ class AuditAction(StrEnum):
     LOGIN_SUCCEEDED = "LOGIN_SUCCEEDED"
     LOGIN_FAILED = "LOGIN_FAILED"
     LOGIN_INACTIVE = "LOGIN_INACTIVE"
+    LOGOUT = "LOGOUT"
+    PAGE_VIEW = "PAGE_VIEW"
     RBAC_DENIED = "RBAC_DENIED"
     EMAIL_INGESTED = "EMAIL_INGESTED"
     EMAIL_ANALYZED = "EMAIL_ANALYZED"
@@ -69,6 +71,42 @@ def record_security_event(
         resource_id=actor.id if actor else None,
         ip_address=address,
         details={"reason": reason.value} if reason else None,
+    )
+    session.add(event)
+    return event
+
+
+AUDITED_PAGES = {
+    "/",
+    "/alerts",
+    "/alerts/:alertId",
+    "/emails",
+    "/emails/:emailId",
+    "/executives",
+    "/vendors",
+    "/reports",
+    "/audit",
+    "/users",
+    "/account",
+}
+
+
+def record_page_view(
+    session: Session, *, actor: User, route: str, peer: str | None = None
+) -> AuditLog:
+    if route not in AUDITED_PAGES:
+        raise ValueError("Invalid audited page")
+    try:
+        address = str(parse_ip(peer)) if peer else None
+    except ValueError:
+        address = None
+    event = AuditLog(
+        actor_user_id=actor.id,
+        actor_role=actor.role,
+        action=AuditAction.PAGE_VIEW.value,
+        resource_type="page",
+        ip_address=address,
+        details={"route": route},
     )
     session.add(event)
     return event

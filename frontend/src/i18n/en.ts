@@ -464,6 +464,8 @@ export const en = {
   'audit.actions.LOGIN_SUCCEEDED': 'Successful sign-in',
   'audit.actions.LOGIN_FAILED': 'Failed sign-in',
   'audit.actions.LOGIN_INACTIVE': 'Inactive user sign-in',
+  'audit.actions.LOGOUT': 'Sign-out',
+  'audit.actions.PAGE_VIEW': 'Section viewed',
   'audit.actions.RBAC_DENIED': 'Access denied by permissions',
   'audit.actions.EMAIL_INGESTED': 'Email received',
   'audit.actions.EMAIL_ANALYZED': 'Email analyzed',
@@ -493,6 +495,7 @@ export const en = {
   'audit.resources.vendor': 'Vendor',
   'audit.resources.mailbox': 'Mailbox',
   'audit.resources.assistant': 'Assistant',
+  'audit.resources.page': 'Section',
 
   'reports.forbidden': 'You do not have permission to download reports.',
   'reports.title': 'Operational report',
